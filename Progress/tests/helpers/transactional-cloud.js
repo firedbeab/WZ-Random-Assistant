@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '../../..');
 function fixture(name, seed = {}, options = {}) {
   const state = { rows: structuredClone(seed), version:0, requests:[], logs:[], commits:0, owner:options.owner === undefined ? 'admin' : options.owner,
-    source:options.source || 'wx_client', failId:null, failCommit:false, safety:'pass', notifyFail:false };
+    source:Object.hasOwn(options, 'source') ? options.source : 'wx_client', failId:null, failCommit:false, safety:'pass', notifyFail:false };
   const op = (name,value) => ({op:name,value});
   const command = Object.fromEntries(['in','nin','lt','lte','gt','gte','neq','exists'].map(name => [name,value => op(name,value)]));
   command.inc = value => op('inc',value);
@@ -33,7 +33,7 @@ function fixture(name, seed = {}, options = {}) {
   const cloud={init(){},database:()=>db,getWXContext:()=>({OPENID:state.owner,SOURCE:state.source}),openapi:{security:{async msgSecCheck(){if(state.safety==='throw')throw {errCode:-604101};return state.safety==='missing'?{}:{result:{suggest:state.safety}};}},subscribeMessage:{async send(){if(state.notifyFail)throw Error('notify failed');return {};}}}};
   const FixedDate=class extends Date{constructor(...a){super(...(a.length?a:['2026-11-01T12:00:00Z']));}static now(){return Date.parse('2026-11-01T12:00:00Z');}};
   const module={exports:{}};
-  vm.runInNewContext(fs.readFileSync(path.join(root,'cloudfunctions',name,'index.js'),'utf8'),{module,exports:module.exports,Date:FixedDate,Buffer,console:{log:(...x)=>state.logs.push(x),warn:(...x)=>state.logs.push(x)},setTimeout,Math,
+  vm.runInNewContext(fs.readFileSync(path.join(root,'cloudfunctions',name,'index.js'),'utf8'),{module,exports:module.exports,Date:FixedDate,Buffer,process:{env:{...options.env}},console:{log:(...x)=>state.logs.push(x),warn:(...x)=>state.logs.push(x)},setTimeout,Math,
     require(key){if(key==='wx-server-sdk')return cloud;if(key==='crypto')return require('node:crypto');if(key.startsWith('./'))return require(path.join(root,'cloudfunctions',name,key));throw Error(key);}});
   return {state,db,main:module.exports.main};
 }

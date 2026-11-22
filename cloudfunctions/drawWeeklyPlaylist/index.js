@@ -231,6 +231,14 @@ async function voidStalePendingSchedules(schedulesCollection, submissionsCollect
 
 // ================= 主逻辑 =================
 
+function isTrustedDrawTimer(event, source) {
+  if (source === 'wx_trigger') return true;
+
+  // CloudBase 的标准触发器没有微信上下文。用平台运行时标记验证来源，再核对任务名称。
+  return !source && !process.env.TCB_SOURCE && process.env.TRIGGER_SRC === 'timer' &&
+    event?.Type === 'Timer' && event.TriggerName === 'autoDrawWeekly';
+}
+
 exports.main = async (event, context) => {
   const scope = createDataScope(event);
   const schedulesCollection = scope.collection('schedules');
@@ -250,10 +258,9 @@ exports.main = async (event, context) => {
       return { success: false, message: '无权限访问' };
     }
   }
-  else if (SOURCE !== 'wx_trigger' || scope.testMode) {
+  else if (scope.testMode || !isTrustedDrawTimer(event, SOURCE)) {
     return { success: false, code: 'FORBIDDEN', message: '无权限访问' };
   }
-  // Only platform-authenticated timer invocations may run without a user.
 
   const weekKey = getWeekKey();
   console.log(`[抽取任务] 启动 | 周标识: ${weekKey}`);

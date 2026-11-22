@@ -52,6 +52,37 @@ test('无身份不能伪造定时任务；平台定时源只操作正式域',asy
  f.state.source='wx_trigger';assert.equal((await f.main({})).success,true);assert.equal(Object.keys(f.state.rows.weekly_codes).length,3);assert.equal((await f.main({_testMode:true})).success,false);
  const draw=fixture('drawWeeklyPlaylist',{}, {owner:null,source:'wx_client'});assert.equal((await draw.main({Type:'Timer'})).code,'FORBIDDEN');assert.equal(draw.state.requests.length,0);
 });
+test('标准定时抽取验证平台运行时标记及任务名，不能靠请求参数冒充', async () => {
+  const event = { Type: 'Timer', TriggerName: 'autoDrawWeekly' };
+  const seed = { submissions: { a: { _id: 'a', status: 'pending', week_key: '2026-11-01', song_name: '示例', singer: '歌手' } } };
+  const run = (overrides = {}) => fixture('drawWeeklyPlaylist', seed, {
+    owner: null,
+    source: undefined,
+    env: { TRIGGER_SRC: 'timer' },
+    ...overrides
+  });
+  const timer = run();
+  assert.equal((await timer.main(event)).success, true);
+  assert.equal(timer.state.commits, 1);
+  assert.equal(Object.values(timer.state.rows.schedules)[0].status, 'pending');
+  assert.equal((await timer.main(event)).success, false);
+  assert.equal(Object.keys(timer.state.rows.schedules).length, 1);
+
+  const denied = [
+    [run({ env: {} }), { ...event, TRIGGER_SRC: 'timer', SOURCE: 'wx_trigger' }],
+    [run(), { ...event, TriggerName: 'otherTimer' }],
+    [run(), { ...event, Type: 'Other' }],
+    [run(), { ...event, _testMode: true }],
+    [run({ source: 'wx_client' }), event],
+    [run({ env: { TRIGGER_SRC: 'timer', TCB_SOURCE: 'wx_client' } }), event]
+  ];
+  for (const [request, input] of denied) {
+    assert.equal((await request.main(input)).code, 'FORBIDDEN');
+    assert.equal(request.state.requests.length, 0);
+  }
+  assert.equal((await run({ source: 'wx_trigger', env: {} }).main({})).success, true);
+});
+
 test('同周两次抽取只生成一份，入选记录均事务更新，失败不留半份排期',async()=>{
  const seed={users:{admin:user},submissions:{a:{_id:'a',status:'pending',week_key:'2026-11-01',song_name:'新歌',singer:'歌手',user_id:'u',submit_time:new Date('2026-11-01T02:00:00Z')}}};
  const f=fixture('drawWeeklyPlaylist',seed);const results=await Promise.all([f.main({}),f.main({})]);assert.equal(results.filter(r=>r.success).length,1);assert.equal(Object.keys(f.state.rows.schedules||{}).length,1);assert.equal(f.state.rows.submissions.a.status,'selected');assert(!f.state.requests.some(r=>r.transaction&&r.kind==='update'&&!r.id));
