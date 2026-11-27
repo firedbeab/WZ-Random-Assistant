@@ -14,6 +14,14 @@ function generateCode() {
   return code;
 }
 
+function isTrustedCodeTimer(event, source) {
+  if (source === 'wx_trigger') return true;
+
+  // CloudBase 标准触发器使用平台运行时标记，且必须匹配验证码任务名。
+  return !source && !process.env.TCB_SOURCE && process.env.TRIGGER_SRC === 'timer' &&
+    event?.Type === 'Timer' && event.TriggerName === 'autoGenCode';
+}
+
 exports.main = async (event = {}, context) => {
   const scope = createDataScope(event);
   const codesCollection = scope.collection('weekly_codes');
@@ -29,8 +37,7 @@ exports.main = async (event = {}, context) => {
       return { success: false, message: '无权限访问' };
     }
   }
-  else if (SOURCE !== 'wx_trigger' || scope.testMode) return { success: false, code: 'FORBIDDEN', message: '无权限访问' };
-  // Only a platform timer may generate production codes without a user.
+  else if (scope.testMode || !isTrustedCodeTimer(event, SOURCE)) return { success: false, code: 'FORBIDDEN', message: '无权限访问' };
 
   // 计算本周日日期（用于 week_key 标识，与其他云函数保持一致）
   const now = new Date();

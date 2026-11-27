@@ -52,6 +52,30 @@ test('无身份不能伪造定时任务；平台定时源只操作正式域',asy
  f.state.source='wx_trigger';assert.equal((await f.main({})).success,true);assert.equal(Object.keys(f.state.rows.weekly_codes).length,3);assert.equal((await f.main({_testMode:true})).success,false);
  const draw=fixture('drawWeeklyPlaylist',{}, {owner:null,source:'wx_client'});assert.equal((await draw.main({Type:'Timer'})).code,'FORBIDDEN');assert.equal(draw.state.requests.length,0);
 });
+test('标准验证码定时器仅接受正式任务名与平台来源，已有本期码时保持原样', async () => {
+  const event = { Type: 'Timer', TriggerName: 'autoGenCode' };
+  const runtime = { owner: null, source: undefined, env: { TRIGGER_SRC: 'timer' } };
+  const run = (options = {}) => fixture('autoGenerateWeeklyCode', {}, { ...runtime, ...options });
+  const scheduled = run();
+  assert.equal((await scheduled.main(event)).success, true);
+  const codes = structuredClone(scheduled.state.rows.weekly_codes);
+  assert.equal(Object.keys(codes).length, 3);
+  assert.equal(await scheduled.main(event).then(result => result.success), false);
+  assert.deepEqual(scheduled.state.rows.weekly_codes, codes);
+  assert.equal(scheduled.state.commits, 1);
+
+  for (const [request, input] of [
+    [run({ env: {} }), { ...event, TRIGGER_SRC: 'timer', SOURCE: 'wx_trigger' }],
+    [run(), { ...event, TriggerName: 'autoDrawWeekly' }],
+    [run(), { ...event, Type: 'Other' }],
+    [run(), { ...event, _testMode: true }],
+    [run({ source: 'wx_client' }), event],
+    [run({ env: { TRIGGER_SRC: 'timer', TCB_SOURCE: 'wx_client' } }), event]
+  ]) {
+    assert.equal((await request.main(input)).code, 'FORBIDDEN');
+    assert.equal(request.state.requests.length, 0);
+  }
+});
 test('标准定时抽取验证平台运行时标记及任务名，不能靠请求参数冒充', async () => {
   const event = { Type: 'Timer', TriggerName: 'autoDrawWeekly' };
   const seed = { submissions: { a: { _id: 'a', status: 'pending', week_key: '2026-11-01', song_name: '示例', singer: '歌手' } } };
