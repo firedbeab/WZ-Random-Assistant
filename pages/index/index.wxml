@@ -1,4 +1,4 @@
-<page-meta page-style="{{appearanceStyle}} {{viewportStyle}}" />
+<page-meta page-style="{{appearanceStyle}} {{viewportStyle}} {{shareDrawerVisible ? 'overflow:hidden;' : ''}}" />
 <view class="home-page {{statusReady && canSubmit && !schedulePublished ? 'is-open' : ''}}">
   <app-navigation id="pageNavigation" variant="{{statusReady && canSubmit && !schedulePublished ? 'open' : 'closed'}}" />
   <view class="home-head">
@@ -35,7 +35,7 @@
       <view class="request-card" wx:if="{{canSubmit && !hasSubmitted && !schedulePublished}}">
         <view class="section-heading">
           <text class="section-title">填写本周点歌</text>
-          <button class="text-button help-link" bindtap="goHelp" hover-class="text-pressed">点歌说明 ›</button>
+          <button class="share-link-trigger" bindtap="openShareDrawer" hover-class="share-trigger-pressed">识别分享链接</button>
         </view>
         <view class="field-group">
           <text class="field-label">本周验证码</text>
@@ -62,6 +62,9 @@
           </view>
         </view>
         <button class="primary-button {{loading ? 'is-loading' : ''}}" bindtap="submitRequest" disabled="{{loading}}" hover-class="primary-pressed">{{loading ? '正在提交…' : '提交本周点歌'}}</button>
+        <view class="request-help-row">
+          <button class="text-button help-link" bindtap="goHelp" hover-class="text-pressed">点歌说明 ›</button>
+        </view>
       </view>
       <view class="submitted-card" wx:elif="{{hasSubmitted && !schedulePublished}}">
         <text class="card-eyebrow">你的点歌</text>
@@ -118,6 +121,67 @@
   </view>
   <view class="home-footer">
 
+  </view>
+</view>
+<view wx:if="{{shareDrawerVisible}}" id="share-drawer-mask" class="share-drawer-mask {{shareDrawerClosing ? 'drawer-closing' : ''}}" bindtap="onShareDrawerMaskTap">
+  <view class="share-drawer-backdrop" catchtap="closeShareDrawer" catchtouchmove="shareDrawerNoop" />
+  <view class="share-drawer" catchtap="shareDrawerNoop" bindtouchstart="onShareDrawerTouchStart" bindtouchend="onShareDrawerTouchEnd">
+    <view class="share-drawer-handle" data-drawer-drag="true" catchtouchmove="shareDrawerNoop" />
+    <view class="share-drawer-head" data-drawer-drag="true" catchtouchmove="shareDrawerNoop">
+      <text class="share-drawer-title" data-drawer-drag="true" catchtouchmove="shareDrawerNoop">{{shareStep === 'preview' ? '核对并调整识别结果' : '识别歌曲分享链接'}}</text>
+      <text class="share-drawer-desc" data-drawer-drag="true" catchtouchmove="shareDrawerNoop">{{shareStep === 'preview' ? '可直接修改，或点击下方词块快速替换填入。' : '请从音乐软件复制分享文案后，粘贴到下方文本框。'}}</text>
+    </view>
+    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="share-drawer-scroll">
+      <view wx:if="{{shareStep === 'input'}}" class="share-drawer-body">
+        <view class="input-shell share-paste-shell {{focusedKeyboardId === '#keyboard-share-raw' ? 'is-focused' : ''}}">
+          <textarea class="share-paste-textarea" id="keyboard-share-raw" data-keyboard-target="#keyboard-share-raw" data-keyboard-layer="overlay" value="{{shareRawText}}" bindinput="onShareRawInput" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" placeholder="例如：分享周杰伦的单曲《稻香》https://..." placeholder-class="home-placeholder" maxlength="400" fixed="{{true}}" adjust-position="{{false}}" cursor-spacing="24" />
+        </view>
+        <text class="share-hint-error" wx:if="{{shareError}}">{{shareError}}</text>
+      </view>
+      <view wx:else class="share-drawer-body">
+        <view class="share-result-banner" wx:if="{{shareHint}}">{{shareHint}}</view>
+        <view class="share-preview-group">
+          <view class="share-label-row">
+            <text class="field-label">歌名</text>
+            <text class="share-count {{sharePreviewTitle.length > 50 ? 'is-over' : ''}}">{{sharePreviewTitle.length}} / 50</text>
+          </view>
+          <view class="input-shell {{focusedKeyboardId === '#keyboard-share-title' ? 'is-focused' : ''}}">
+            <input class="form-input" id="keyboard-share-title" data-keyboard-target="#keyboard-share-title" data-keyboard-layer="overlay" value="{{sharePreviewTitle}}" bindinput="onShareTitleInput" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" placeholder="输入歌名" placeholder-class="home-placeholder" maxlength="80" adjust-position="{{false}}" cursor-spacing="24" />
+          </view>
+        </view>
+        <view class="share-swap-row">
+          <button class="share-swap-btn" bindtap="swapShareFields" hover-class="share-trigger-pressed">⇅ 互换歌名与歌手</button>
+        </view>
+        <view class="share-preview-group">
+          <view class="share-label-row">
+            <text class="field-label">歌手 / 来源</text>
+            <text class="share-count {{sharePreviewSinger.length > 50 ? 'is-over' : ''}}">{{sharePreviewSinger.length}} / 50</text>
+          </view>
+          <view class="input-shell {{focusedKeyboardId === '#keyboard-share-singer' ? 'is-focused' : ''}}">
+            <input class="form-input" id="keyboard-share-singer" data-keyboard-target="#keyboard-share-singer" data-keyboard-layer="overlay" value="{{sharePreviewSinger}}" bindinput="onShareSingerInput" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" placeholder="输入歌手或来源" placeholder-class="home-placeholder" maxlength="80" adjust-position="{{false}}" cursor-spacing="24" />
+          </view>
+        </view>
+        <view wx:if="{{shareAllChips.length}}" class="share-chips-section">
+          <view class="share-target-row">
+            <text class="share-chips-label">点击词块填入：</text>
+            <view class="share-target-tabs">
+              <button class="share-target-tab {{shareChipTarget === 'title' ? 'active' : ''}}" bindtap="selectShareChipTarget" data-target="title">歌名</button>
+              <button class="share-target-tab {{shareChipTarget === 'singer' ? 'active' : ''}}" bindtap="selectShareChipTarget" data-target="singer">歌手 / 来源</button>
+            </view>
+          </view>
+          <view class="share-chip-list">
+            <button wx:for="{{shareAllChips}}" wx:key="*this" class="share-chip" bindtap="applyShareChip" data-value="{{item}}">{{item}}</button>
+          </view>
+        </view>
+        <text class="share-hint-error" wx:if="{{shareError}}">{{shareError}}</text>
+      </view>
+    </scroll-view>
+    <view class="share-drawer-actions">
+      <button wx:if="{{shareStep === 'input'}}" class="share-btn-secondary" bindtap="closeShareDrawer">取消</button>
+      <button wx:if="{{shareStep === 'input'}}" class="share-btn-primary" bindtap="parseShareInput">开始识别</button>
+      <button wx:if="{{shareStep === 'preview'}}" class="share-btn-secondary" bindtap="backToShareInput">重新粘贴</button>
+      <button wx:if="{{shareStep === 'preview'}}" class="share-btn-primary" bindtap="confirmShareResult">确认填入</button>
+    </view>
   </view>
 </view>
 <privacy-popup id="privacyPopup"></privacy-popup>

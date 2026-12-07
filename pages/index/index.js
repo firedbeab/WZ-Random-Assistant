@@ -25,6 +25,7 @@ const { unlockTapCount } = require('../../utils/dice-easter-egg');
 const eggPhotos = require('../../utils/easter-egg-photos');
 const homePresentation = require('../../utils/home-presentation');
 const pollBadge = require('../../utils/poll-badge');
+const { parseSongShareText } = require('../../utils/song-link-parser');
 
 Page(theme.page(feedback.notifications({
   data: {
@@ -54,7 +55,17 @@ Page(theme.page(feedback.notifications({
     ...homePresentation.submissionView(null),
     schedulePublished: false,
     totalSubmissions: 0, // 本周总提交次数
-    hasUnseenPoll: false
+    hasUnseenPoll: false,
+    shareDrawerVisible: false,
+    shareDrawerClosing: false,
+    shareStep: 'input',
+    shareRawText: '',
+    sharePreviewTitle: '',
+    sharePreviewSinger: '',
+    shareHint: '',
+    shareError: '',
+    shareAllChips: [],
+    shareChipTarget: 'title'
   },
 
     // 获取用户信息并更新全局状态
@@ -430,7 +441,9 @@ Page(theme.page(feedback.notifications({
       this._statusToken = (this._statusToken || 0) + 1;
       this.cancelDiceShake();
       if (this._statusMsgTimer) clearTimeout(this._statusMsgTimer);
+      if (this._shareDrawerTimer) clearTimeout(this._shareDrawerTimer);
       this._statusMsgTimer = null;
+      this._shareDrawerTimer = null;
     },
 
     async onPullDownRefresh() {
@@ -470,6 +483,126 @@ Page(theme.page(feedback.notifications({
 
   onFieldBlur(e) {
     if (this.data.focusedField === e.currentTarget.dataset.field) this.setData({ focusedField: '' });
+  },
+
+  openShareDrawer() {
+    if (this._homeUnloaded) return;
+    clearTimeout(this._shareDrawerTimer);
+    this.setData({
+      shareDrawerVisible: true,
+      shareDrawerClosing: false,
+      shareStep: 'input',
+      shareRawText: '',
+      sharePreviewTitle: '',
+      sharePreviewSinger: '',
+      shareHint: '',
+      shareError: '',
+      shareAllChips: [],
+      shareChipTarget: 'title'
+    });
+  },
+
+  closeShareDrawer() {
+    if (!this.data.shareDrawerVisible || this.data.shareDrawerClosing) return;
+    if (typeof wx.hideKeyboard === 'function') wx.hideKeyboard();
+    if (typeof this.resetKeyboardAvoidance === 'function') this.resetKeyboardAvoidance();
+    this.setData({ shareDrawerClosing: true });
+    this._shareDrawerTimer = setTimeout(() => {
+      if (!this._homeUnloaded) this.setData({ shareDrawerVisible: false, shareDrawerClosing: false });
+    }, feedback.DRAWER_CLOSE_MS || 300);
+  },
+
+  onShareDrawerMaskTap(e) {
+    if (e.target && e.currentTarget && e.target.id === e.currentTarget.id) this.closeShareDrawer();
+  },
+
+  onShareDrawerTouchStart(e) {
+    const t = e.touches && e.touches.length === 1 && e.touches[0];
+    this._shareTouch = t && e.target && e.target.dataset && e.target.dataset.drawerDrag ? { x: t.clientX, y: t.clientY, time: e.timeStamp } : null;
+  },
+
+  onShareDrawerTouchEnd(e) {
+    const s = this._shareTouch;
+    this._shareTouch = null;
+    const t = e.changedTouches && e.changedTouches.length === 1 && e.changedTouches[0];
+    if (!s || !t) return;
+    const dy = t.clientY - s.y, dx = t.clientX - s.x;
+    if (dy > 60 && dy > Math.abs(dx) * 1.5 && e.timeStamp - s.time < 3000) this.closeShareDrawer();
+  },
+
+  shareDrawerNoop() {},
+
+  onShareRawInput(e) {
+    this.setData({ shareRawText: e.detail.value, shareError: '' });
+  },
+
+  parseShareInput() {
+    if (typeof parseSongShareText !== 'function') return;
+    const parsed = parseSongShareText(this.data.shareRawText);
+    if (parsed.status === 'empty') {
+      this.setData({ shareError: parsed.hint });
+      return;
+    }
+    this.setData({
+      shareStep: 'preview',
+      sharePreviewTitle: parsed.title,
+      sharePreviewSinger: parsed.singer,
+      shareHint: parsed.hint,
+      shareError: '',
+      shareAllChips: parsed.allChips,
+      shareChipTarget: !parsed.title ? 'title' : (!parsed.singer ? 'singer' : 'title')
+    });
+  },
+
+  backToShareInput() {
+    this.setData({ shareStep: 'input', shareError: '' });
+  },
+
+  onShareTitleInput(e) {
+    this.setData({ sharePreviewTitle: e.detail.value, shareError: '' });
+  },
+
+  onShareSingerInput(e) {
+    this.setData({ sharePreviewSinger: e.detail.value, shareError: '' });
+  },
+
+  swapShareFields() {
+    this.setData({
+      sharePreviewTitle: this.data.sharePreviewSinger,
+      sharePreviewSinger: this.data.sharePreviewTitle,
+      shareError: ''
+    });
+  },
+
+  selectShareChipTarget(e) {
+    const target = e.currentTarget.dataset.target;
+    if (target === 'title' || target === 'singer') this.setData({ shareChipTarget: target });
+  },
+
+  applyShareChip(e) {
+    const val = e.currentTarget.dataset.value || '';
+    if (!val) return;
+    const key = this.data.shareChipTarget === 'singer' ? 'sharePreviewSinger' : 'sharePreviewTitle';
+    this.setData({ [key]: val, shareError: '' });
+  },
+
+  confirmShareResult() {
+    const songTitle = String(this.data.sharePreviewTitle || '').trim();
+    const songSinger = String(this.data.sharePreviewSinger || '').trim();
+    if (songTitle.length > 50) {
+      this.setData({ shareError: '歌名超过 50 字上限，请精简或点选下方短词块' });
+      return;
+    }
+    if (songSinger.length > 50) {
+      this.setData({ shareError: '歌手 / 来源超过 50 字上限，请精简或点选下方短词块' });
+      return;
+    }
+    this.setData({
+      title: songTitle,
+      remark: songSinger
+    });
+    this.closeShareDrawer();
+    feedback.showToast(this, { title: '已填入点歌表单', icon: 'success' });
   },
 
   // 提交内容
