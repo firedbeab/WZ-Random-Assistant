@@ -43,10 +43,14 @@ function normalizeSongName(value) {
     .replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
+function resolveSongKey(value) {
+  return normalizeSongName(value) || String(value || '').normalize('NFKC').trim();
+}
+
 function getSongKey(item) {
   return item && item.song_key
     ? item.song_key
-    : normalizeSongName(item && item.song_name);
+    : resolveSongKey(item && item.song_name);
 }
 
 // Fisher-Yates 洗牌算法
@@ -409,8 +413,45 @@ exports.main = async (event, context) => {
       await tx.commit();
       console.log(`[抽取] ✅ 成功 | 已排期 ${selectedIds.length} 项`);
 
-      // 抽取成功后，通知所有已订阅的管理员前往审核
+      async function removeMatchingUpTo(collection, where, maxDelete = 500) {
+  let removed = 0;
+  while (removed < maxDelete) {
+    const batch = await db.collection(collection).where(where).limit(Math.min(100, maxDelete - removed)).get();
+    if (batch.data.length === 0) break;
+    const ids = batch.data.map(item => item._id);
+    await db.collection(collection).where({ _id: _.in(ids) }).remove();
+    removed += ids.length;
+  }
+  return removed;
+}
+
+// 审计日志分层保留：一般日志保留 30 天，错误日志保留 90 天。
+async function pruneSystemEvents(scope) {
+  const eventsCollection = scope.collection('system_events');
+  const now = Date.now();
+  const nonErrorCutoff = new Date(now - 30 * 24 * 60 * 60 * 1000);
+  const errorCutoff = new Date(now - 90 * 24 * 60 * 60 * 1000);
+  const nonErrorRemoved = await removeMatchingUpTo(eventsCollection, {
+    severity: _.neq('error'),
+    created_at: _.lt(nonErrorCutoff)
+  }, 500);
+  const errorRemoved = await removeMatchingUpTo(eventsCollection, {
+    severity: 'error',
+    created_at: _.lt(errorCutoff)
+  }, 500);
+  return nonErrorRemoved + errorRemoved;
+}
+
+// 抽取成功后，通知所有已订阅的管理员前往审核
       try { await notifyAdmins(weekKey, scope); } catch (_) { console.warn('[抽取] 已完成，管理员通知未确认'); }
+
+      // 顺带清理超期审计日志，失败不影响本期抽取结果
+      try {
+        const eventsCleaned = await pruneSystemEvents(scope);
+        if (eventsCleaned > 0) console.log(`[清理] 已删除 ${eventsCleaned} 条超期事件日志`);
+      } catch (cleanupErr) {
+        console.warn('[清理] 事件日志清理跳过:', cleanupErr && cleanupErr.message || '未知错误');
+      }
 
       return { success: true, message: `抽取完成，共 ${selectedIds.length} 个项目`, count: selectedIds.length };
 

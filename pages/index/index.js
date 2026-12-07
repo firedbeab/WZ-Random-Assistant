@@ -1,8 +1,19 @@
 const feedback = require('../../utils/admin-feedback');
 const theme = require('../../utils/theme');
-const { cloudCall, collectionName, isTestMode, storageKey } = require('../../utils/runtime');
+const { cloudCall, collectionName, isTestMode, setTestMode, storageKey } = require('../../utils/runtime');
 
-const LAST_SUBMISSION_KEY = storageKey('last_submission');
+function lastSubmissionKey() {
+  return storageKey('last_submission');
+}
+
+function normalizeSongNameClient(value) {
+  const raw = String(value || '').normalize('NFKC').toLowerCase();
+  try {
+    return raw.replace(/[\s\p{P}\p{S}]/gu, '');
+  } catch (_) {
+    return raw.replace(/[\s~`!@#$%^&*()_\-+={}[\]|\\:;"'<>,.?/·！￥…（）—【】、：；“”‘’《》，。？]/g, '');
+  }
+}
 const { unlockTapCount } = require('../../utils/dice-easter-egg');
 const eggPhotos = require('../../utils/easter-egg-photos');
 const homePresentation = require('../../utils/home-presentation');
@@ -40,7 +51,12 @@ Page(theme.page(feedback.notifications({
     // 获取用户信息并更新全局状态
     async checkUserStatus() {
       try {
-        const res = await cloudCall({ name: 'getUserInfo' });
+        let res = await cloudCall({ name: 'getUserInfo' });
+        if (res && res.result && res.result.code === 'TEST_ACCESS_DENIED' && typeof setTestMode === 'function') {
+          setTestMode(false);
+          if (!this._homeUnloaded) this.setData({ isTestMode: false });
+          res = await cloudCall({ name: 'getUserInfo' });
+        }
         if (res && res.result && res.result.success && res.result.data) {
           const userInfo = res.result.data;
           this._userStatusFailed = false;
@@ -172,7 +188,7 @@ Page(theme.page(feedback.notifications({
             : pubRes.data[0];
           if (publishedSchedule) {
             // 排期已发布 → 清除已提交状态和本地缓存
-            wx.removeStorageSync(LAST_SUBMISSION_KEY);
+            wx.removeStorageSync(lastSubmissionKey());
             if (token !== this._statusToken) return;
             this.setData({
               hasSubmitted: false, ...homePresentation.submissionView(null), schedulePublished: true,
@@ -191,7 +207,7 @@ Page(theme.page(feedback.notifications({
         this.setData({ schedulePublished: false, ...homePresentation.schedulePreview(null) });
 
         // 4. 先查本地缓存（优先读缓存，避免重复查询数据库；下拉刷新时先保留缓存再以云端结果校准）
-        const cached = wx.getStorageSync(LAST_SUBMISSION_KEY);
+        const cached = wx.getStorageSync(lastSubmissionKey());
         if (cached && cached.week_key === currentWeekKey && cached.song_name) {
           if (token !== this._statusToken) return;
           hasCachedSubmission = true;
@@ -230,13 +246,13 @@ Page(theme.page(feedback.notifications({
             hasSubmitted: true,
             ...homePresentation.submissionView(song)
           });
-          wx.setStorageSync(LAST_SUBMISSION_KEY, {
+          wx.setStorageSync(lastSubmissionKey(), {
             week_key: currentWeekKey, song_name: song.song_name,
             remark: song.singer || song.remark || '', special_note: song.special_note || ''
           });
         } else {
           if (token !== this._statusToken) return;
-          wx.removeStorageSync(LAST_SUBMISSION_KEY);
+          wx.removeStorageSync(lastSubmissionKey());
           this.setData({ hasSubmitted: false, ...homePresentation.submissionView(null) });
         }
       } catch (e) {
@@ -264,6 +280,11 @@ Page(theme.page(feedback.notifications({
     },
 
     async onShow() {
+      const currentMode = isTestMode();
+      if (currentMode !== this.data.isTestMode) {
+        this.setData({ isTestMode: currentMode });
+        this._diceTapTarget = unlockTapCount(currentMode);
+      }
       if (this._loading) return; // onLoad 未完成时跳过，避免并发冲突
       await this.checkUserStatus(); // 重新拉取（含最新通道状态）
       await Promise.all([
@@ -350,6 +371,21 @@ Page(theme.page(feedback.notifications({
     if (!title) return feedback.showToast(this, { title: '请输入歌名', icon: 'none' });
     if (!remark) return feedback.showToast(this, { title: '请输入歌手或来源', icon: 'none' });
 
+    if (title.trim() && !normalizeSongNameClient(title)) {
+      const confirmed = await new Promise(resolve => {
+        if (typeof wx.showModal !== 'function') return resolve(true);
+        wx.showModal({
+          title: '纯符号歌名确认',
+          content: '检测到歌名为纯符号，请确认后提交避免浪费点歌次数',
+          confirmText: '继续提交',
+          cancelText: '返回修改',
+          success: modalRes => resolve(Boolean(modalRes && modalRes.confirm)),
+          fail: () => resolve(false)
+        });
+      });
+      if (!confirmed || this._homeUnloaded) return;
+    }
+
     this.setData({ loading: true });
     feedback.showLoading(this, { title: '提交中…', mask: true });
     try {
@@ -372,7 +408,7 @@ Page(theme.page(feedback.notifications({
         feedback.showToast(this, { title: '提交成功', icon: 'success' });
         // 缓存提交信息（含 week_key，防止跨周误显示）
         const weekKey = this.getWeekKey();
-        wx.setStorageSync(LAST_SUBMISSION_KEY, {
+        wx.setStorageSync(lastSubmissionKey(), {
           week_key: weekKey,
           song_name: title,
           remark: remark,

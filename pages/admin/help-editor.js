@@ -95,7 +95,8 @@ Page(theme.page(feedback.page({
         dirty: false
       });
     } catch (err) {
-      feedback.showToast(this, { title: '说明加载失败', icon: 'none' });
+      if (!feedback.isLive(this)) return;
+      feedback.showToast(this, { title: this.data.isChangelog ? '日志加载失败' : '说明加载失败', icon: 'none' });
       feedback.deferNavigation(this, () => wx.navigateBack(), 1200);
     } finally {
       feedback.hideLoading(this);
@@ -396,6 +397,38 @@ Page(theme.page(feedback.page({
     this.saveArticle(false);
   },
 
+  async onDeleteDraftChangelog() {
+    if (!this.data.isChangelog || !this.data.articleId || this.data.isPublished || this.data.saving || this.data.choosingImages) return;
+    const modal = await feedback.showModal(this, {
+      title: '删除草稿日志？',
+      content: '删除后该草稿及未被引用的配图将一并移除，无法恢复。',
+      confirmText: '删除草稿',
+      danger: true
+    });
+    if (!modal.confirm || !feedback.isLive(this)) return;
+    this.setData({ saving: true });
+    feedback.showLoading(this, { title: '删除中...' });
+    try {
+      const res = await cloudCall({
+        name: this.data.serviceName,
+        data: { action: 'delete', articleId: this.data.articleId }
+      });
+      if (!res.result || !res.result.success) {
+        throw new Error((res.result && res.result.message) || '删除失败');
+      }
+      if (!feedback.isLive(this)) return;
+      if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
+      this.setData({ dirty: false });
+      feedback.showToast(this, { title: '草稿已删除', icon: 'success' });
+      feedback.deferNavigation(this, () => wx.navigateBack(), 600);
+    } catch (err) {
+      if (feedback.isLive(this)) feedback.showToast(this, { title: (err && err.message) || '删除失败', icon: 'none' });
+    } finally {
+      feedback.hideLoading(this);
+      if (feedback.isLive(this)) this.setData({ saving: false });
+    }
+  },
+
   async onPublish() {
     if (!this.validateForm() || this.data.saving || this.data.choosingImages) return;
     const res=await feedback.showModal(this,{title:this.data.isChangelog?'发布更新日志':'发布使用说明',content:'发布后用户将立即看到这条内容，是否继续？',confirmText:'发布'});
@@ -435,7 +468,8 @@ Page(theme.page(feedback.page({
           articleId: this.data.articleId,
           title: this.data.title.trim(),
           summary: this.data.summary.trim(),
-          ...(this.data.isChangelog?{version:this.data.logVersion.trim(),releaseDate:this.data.releaseDate,revision:this.data.revision}:{}),
+          ...(this.data.isChangelog?{version:this.data.logVersion.trim(),releaseDate:this.data.releaseDate}:{}),
+          revision:this.data.revision,
           content: this.data.content.trim(),
           images: finalImages,
           newImageIDs: uploadedFileIDs,

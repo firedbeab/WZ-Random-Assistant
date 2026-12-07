@@ -4,6 +4,6 @@
   "license": "MIT",
   "main": "index.js",
   "dependencies": {
-    "wx-server-sdk": "latest"
+    "wx-server-sdk": "~3.0.4"
   }
 }

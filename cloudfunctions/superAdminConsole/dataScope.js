@@ -8,6 +8,7 @@ function createDataScope(event) {
   const testMode = Boolean(event && event._testMode === true);
   return {
     testMode,
+    prefix: testMode ? TEST_PREFIX : '',
     collection(baseName) {
       if (typeof baseName !== 'string' || !/^[a-z][a-z0-9_]*$/.test(baseName)) {
         throw new Error('Invalid collection name');
@@ -48,4 +49,4 @@ async function canUseTestData(db, openid, scope) {
   return isAllowlistedTestAccount(db, openid);
 }
 
-module.exports = { createDataScope, isProductionSuperadmin, isAllowlistedTestAccount, canUseTestData };
+module.exports = { TEST_PREFIX, createDataScope, isProductionSuperadmin, isAllowlistedTestAccount, canUseTestData };

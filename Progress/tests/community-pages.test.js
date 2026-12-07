@@ -42,10 +42,12 @@ test('提交失败保留正文和幂等编号；重复点击不并发提交，�
   await p.submit();assert.equal(f.calls[1].requestId,first);
   let finish;f.state.handler=async action=>action==='submitFeedback'?new Promise(resolve=>finish=resolve):{items:[],offset:0,hasMore:false};const pending=p.submit();await p.submit();assert.equal(f.calls.filter(v=>v.action==='submitFeedback').length,3);finish({});await pending;assert.equal(p.data.content,'');
 });
-test('快速切标签时旧请求不能覆盖当前数据，卸载后不写入', async () => {
-  const f=fixture('feedback/index.js'),p=f.page;let old;f.state.handler=action=>action==='listMine'?new Promise(resolve=>old=resolve):Promise.resolve({items:[],hasMore:false,offset:0});
-  const pending=p.load();p.switchTab(event({tab:'polls'}));old({items:[{_id:'old',status:'received'}],hasMore:true,offset:20});await pending;assert.equal(p.data.tab,'polls');assert.equal(p.data.entries.length,0);
-  let late;f.state.handler=()=>new Promise(resolve=>late=resolve);const last=p.load();p.onUnload();late({items:[],hasMore:false,offset:0});await last;assert.equal(p._alive,false);
+test('反馈页不再冗余拉取历史；快速切标签时旧请求不能覆盖当前数据，卸载后不写入', async () => {
+  const f=fixture('feedback/index.js'),p=f.page;
+  await p.load();assert.equal(f.calls.length,0);
+  p.switchTab(event({tab:'polls'}));let old;f.state.handler=()=>new Promise(resolve=>old=resolve);
+  const pending=p.load();p.switchTab(event({tab:'feedback'}));old({items:[{_id:'old',endsAt:Date.now()+10000,options:['甲','乙']}],hasMore:true,offset:20});await pending;assert.equal(p.data.tab,'feedback');assert.equal(p.data.polls.length,0);
+  let late;f.state.handler=()=>new Promise(resolve=>late=resolve);p.switchTab(event({tab:'polls'}));const last=p.load();p.onUnload();late({items:[],hasMore:false,offset:0});await last;assert.equal(p._alive,false);
 });
 
 test('反馈标签手势只接受单指横滑，纵滚、左缘返回、输入中与忙碌均不切换', () => {

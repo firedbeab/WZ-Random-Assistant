@@ -378,6 +378,20 @@ exports.main = async (event) => {
       return success({ _id: addRes._id });
     }
 
+    if (action === 'delete') {
+      const articleId = normalizeText(event.articleId, 64, true);
+      if (!articleId) return failure('日志条目标识无效');
+      const res = await db.collection(collectionName).doc(articleId).get().catch(() => null);
+      if (!res || !res.data) return failure('日志不存在或已被删除');
+      if (res.data.is_published === true) {
+        return failure('已发布的更新日志不能直接删除，请先转为草稿后再删除');
+      }
+      const images = Array.isArray(res.data.images) ? res.data.images : [];
+      await db.collection(collectionName).doc(articleId).remove();
+      await deleteHelpFiles(images, scope);
+      return success(null);
+    }
+
     return failure('不支持的操作');
   } catch (err) {
     await recordServerError(scope, action, err);

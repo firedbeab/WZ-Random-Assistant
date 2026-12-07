@@ -11,13 +11,43 @@ const CLEANUP_TOKEN_TTL_MS = 2 * 60 * 1000;
 const CLEANUP_CONFIRMATIONS = {
   week: '清空本周',
   subscriptions: '清空订阅',
-  all: '清空全部测试数据'
+  all: '清空全部测试数据',
+  custom: '清空所选测试数据'
+};
+
+const CLEANUP_GROUPS = {
+  submissions_schedules: {
+    label: '点歌与排期',
+    collections: ['submissions', 'schedules', 'schedule_exceptions', 'submission_counters', 'song_likes']
+  },
+  codes_subscriptions: {
+    label: '验证码与订阅',
+    collections: ['weekly_codes', 'message_subscriptions']
+  },
+  feedback_polls: {
+    label: '反馈与投票',
+    collections: ['user_feedback', 'feedback_polls', 'feedback_votes', 'feedback_limits']
+  },
+  articles: {
+    label: '使用说明与更新日志',
+    collections: ['help_articles', 'changelog_articles']
+  },
+  accounts_auth: {
+    label: '测试账号与通行码',
+    collections: ['users', 'admin_passcodes', 'login_attempts']
+  },
+  audit_configs: {
+    label: '测试审计与临时配置',
+    collections: ['system_events', 'configs']
+  }
 };
 
 const ALL_CLEANUP_BASE_COLLECTIONS = [
   'submissions', 'schedules', 'weekly_codes', 'schedule_exceptions',
-  'submission_counters', 'configs', 'admin_passcodes', 'login_attempts',
-  'message_subscriptions', 'help_articles', 'system_events', 'users'
+  'submission_counters', 'song_likes', 'user_feedback', 'feedback_polls',
+  'feedback_votes', 'feedback_limits', 'help_articles', 'changelog_articles',
+  'configs', 'admin_passcodes', 'login_attempts',
+  'message_subscriptions', 'system_events', 'users'
 ];
 
 // 环境配置类文档：全量清理时必须保留。
@@ -32,6 +62,94 @@ const PRESERVED_CONFIG_DOCS = [
 
 function configCleanupWhere() {
   return { _id: _.nin(PRESERVED_CONFIG_DOCS) };
+}
+
+function isDocNotFoundError(err) {
+  if (!err) return false;
+  if (err.errCode === -502003 || err.code === 'DATABASE_DOC_NOT_EXIST') return true;
+  const msg = String(err.errMsg || err.message || '');
+  return /does not exist|document.*not exist|not found|DOCUMENT_NOT_EXIST/i.test(msg);
+}
+
+async function recordAuditEvent(dataScope, entry) {
+  try {
+    await db.collection(dataScope.collection('system_events')).add({
+      data: Object.assign({
+        category: 'admin_action',
+        severity: 'info',
+        data_scope: dataScope.testMode ? 'test' : 'production',
+        created_at: db.serverDate()
+      }, entry)
+    });
+  } catch (err) {
+    console.warn('[testTool] 审计日志写入失败:', err && err.message || '未知错误');
+  }
+}
+
+function getWeekStartDate(weekKey) {
+  const sundayUtc = new Date(`${weekKey}T00:00:00.000Z`);
+  // weekKey 是周日，当周周一 00:00 北京时间 = 周日减去 6 天再减去 8 小时
+  return new Date(sundayUtc.getTime() - (6 * 24 + 8) * 60 * 60 * 1000);
+}
+
+function normalizeCleanupGroups(rawGroups) {
+  if (!Array.isArray(rawGroups)) return [];
+  const valid = new Set(Object.keys(CLEANUP_GROUPS));
+  return Array.from(new Set(rawGroups.filter(item => typeof item === 'string' && valid.has(item))));
+}
+
+function customCollectionFilter(baseName, timeRange, weekKey, weekStartDate, currentOpenid) {
+  if (timeRange === 'week') {
+    if (['submissions', 'schedules', 'weekly_codes', 'schedule_exceptions', 'message_subscriptions'].includes(baseName)) {
+      return { where: { week_key: weekKey }, weekDocId: null, skip: false };
+    }
+    if (baseName === 'submission_counters') {
+      return { where: { _id: weekKey }, weekDocId: weekKey, skip: false };
+    }
+    if (baseName === 'song_likes') {
+      return { where: { liked_at: _.gte(weekStartDate.getTime()) }, weekDocId: null, skip: false };
+    }
+    if (['user_feedback', 'feedback_polls', 'feedback_votes', 'system_events'].includes(baseName)) {
+      return { where: { created_at: _.gte(weekStartDate) }, weekDocId: null, skip: false };
+    }
+    return { where: null, weekDocId: null, skip: true };
+  }
+  if (baseName === 'users') return { where: { openid: _.neq(currentOpenid) }, weekDocId: null, skip: false };
+  if (baseName === 'configs') return { where: configCleanupWhere(), weekDocId: null, skip: false };
+  return { where: {}, weekDocId: null, skip: false };
+}
+
+async function getCustomCleanupPreview(groups, timeRange, weekKey, dataScope, currentOpenid) {
+  const weekStartDate = getWeekStartDate(weekKey);
+  const collections = [];
+  groups.forEach(groupKey => {
+    (CLEANUP_GROUPS[groupKey] && CLEANUP_GROUPS[groupKey].collections || []).forEach(name => {
+      if (!collections.includes(name)) collections.push(name);
+    });
+  });
+
+  const preview = {};
+  let preservedConfigs = false;
+  let preservedSuperadmin = false;
+  await Promise.all(collections.map(async baseName => {
+    const filter = customCollectionFilter(baseName, timeRange, weekKey, weekStartDate, currentOpenid);
+    if (filter.skip) {
+      preview[baseName] = 0;
+      return;
+    }
+    if (filter.weekDocId) {
+      preview[baseName] = await db.collection(dataScope.collection(baseName)).doc(filter.weekDocId).get().then(() => 1).catch(() => 0);
+      return;
+    }
+    if (baseName === 'configs') preservedConfigs = true;
+    if (baseName === 'users') preservedSuperadmin = true;
+    preview[baseName] = await countMatching(dataScope.collection(baseName), filter.where);
+  }));
+
+  preview.total = Object.values(preview).reduce((sum, value) => sum + value, 0);
+  if (preservedConfigs) preview.configs_preserved = PRESERVED_CONFIG_DOCS.length;
+  if (preservedSuperadmin) preview.users_preserved = 1;
+  return preview;
 }
 
 function getWeekKey(bjTime) {
@@ -150,13 +268,13 @@ async function appendCleanupAudit(entry, dataScope) {
   });
 }
 
-async function createCleanupToken(cleanupScope, openid, weekKey, preview, dataScope) {
+async function createCleanupToken(cleanupScope, openid, weekKey, preview, dataScope, extra = {}) {
   const token = crypto.randomBytes(24).toString('hex');
   const expiresAtMs = Date.now() + CLEANUP_TOKEN_TTL_MS;
   const ref = db.collection(dataScope.collection('configs')).doc(getCleanupTokenDocId(openid));
 
   await ref.set({
-    data: {
+    data: Object.assign({
       token_hash: hashText(token),
       scope: cleanupScope,
       operator_openid: openid,
@@ -166,13 +284,13 @@ async function createCleanupToken(cleanupScope, openid, weekKey, preview, dataSc
       expires_at_ms: expiresAtMs,
       used: false,
       created_at: db.serverDate()
-    }
+    }, extra)
   });
 
   return { token, expiresAtMs };
 }
 
-async function verifyCleanupToken(cleanupScope, openid, weekKey, token, confirmationText, dataScope) {
+async function verifyCleanupToken(cleanupScope, openid, weekKey, token, confirmationText, dataScope, expectedExtra = {}) {
   if (!token || confirmationText !== CLEANUP_CONFIRMATIONS[cleanupScope]) {
     return { success: false, message: '服务端二次确认失败，请重新预览后操作' };
   }
@@ -186,12 +304,18 @@ async function verifyCleanupToken(cleanupScope, openid, weekKey, token, confirma
     return { success: false, message: '确认令牌不存在，请重新预览后操作' };
   }
 
+  const extraMismatch = (cleanupScope === 'custom') && (
+    tokenData.time_range !== expectedExtra.timeRange ||
+    JSON.stringify(tokenData.groups || []) !== JSON.stringify(expectedExtra.groups || [])
+  );
+
   const invalid = tokenData.used === true ||
     tokenData.scope !== cleanupScope ||
     tokenData.operator_openid !== openid ||
     tokenData.week_key !== weekKey ||
     Number(tokenData.expires_at_ms) < Date.now() ||
-    tokenData.token_hash !== hashText(token);
+    tokenData.token_hash !== hashText(token) ||
+    extraMismatch;
 
   if (invalid) {
     return { success: false, message: '确认令牌无效或已过期，请重新预览后操作' };
@@ -275,8 +399,8 @@ exports.main = async (event) => {
   const bjTime = new Date(now.getTime() + 8 * 60 * 60 * 1000);
   const weekKey = getWeekKey(bjTime);
   const TEST_ONLY_ACTIONS = new Set([
-    'generateRequests', 'generateCodes', 'simulateSubmitted', 'generateCarryover', 'runDraw',
-    'clearWeek', 'clearSubscriptions', 'clearAll', 'generatePublished', 'generateAllPublished'
+    'generateRequests', 'generateCodes', 'simulateSubmitted', 'generateCarryover',
+    'clearWeek', 'clearSubscriptions', 'clearAll', 'clearCustom', 'generatePublished', 'generateAllPublished'
   ]);
   if (TEST_ONLY_ACTIONS.has(action) && !dataScope.testMode) {
     return { success: false, blocked: true, message: '该测试操作只能在测试版中执行' };
@@ -295,12 +419,24 @@ exports.main = async (event) => {
     }
 
     try {
-      const preview = scope === 'week'
-        ? await getWeekCleanupPreview(weekKey, dataScope)
-        : (scope === 'all'
-          ? await getAllCleanupPreview(dataScope, OPENID)
-          : await getSubscriptionsCleanupPreview(dataScope));
-      const tokenInfo = await createCleanupToken(scope, OPENID, weekKey, preview, dataScope);
+      let preview;
+      let extraToken = {};
+      if (scope === 'custom') {
+        const groups = normalizeCleanupGroups(event.groups);
+        const timeRange = event.timeRange === 'week' ? 'week' : 'all';
+        if (groups.length === 0) {
+          return { success: false, message: '请至少选择一个需要清理的业务模块' };
+        }
+        preview = await getCustomCleanupPreview(groups, timeRange, weekKey, dataScope, OPENID);
+        extraToken = { groups, time_range: timeRange };
+      } else {
+        preview = scope === 'week'
+          ? await getWeekCleanupPreview(weekKey, dataScope)
+          : (scope === 'all'
+            ? await getAllCleanupPreview(dataScope, OPENID)
+            : await getSubscriptionsCleanupPreview(dataScope));
+      }
+      const tokenInfo = await createCleanupToken(scope, OPENID, weekKey, preview, dataScope, extraToken);
       return {
         success: true,
         scope,
@@ -430,17 +566,106 @@ exports.main = async (event) => {
     }
   }
 
-  // 4. 一键抽取（调用 drawWeeklyPlaylist 逻辑）
-  if (action === 'runDraw') {
-    try {
-      const drawResult = await cloud.callFunction({
-        name: 'drawWeeklyPlaylist',
-        data: { _testMode: true }
+  // 4. 分模块按需清理测试数据。正式数据域始终硬拦截。
+  if (action === 'clearCustom') {
+    if (!dataScope.testMode) {
+      return { success: false, blocked: true, message: '正式环境禁止清空测试数据' };
+    }
+    const groups = normalizeCleanupGroups(event.groups);
+    const timeRange = event.timeRange === 'week' ? 'week' : 'all';
+    if (groups.length === 0) {
+      return { success: false, message: '请至少选择一个需要清理的业务模块' };
+    }
+    const guard = await verifyCleanupToken(
+      'custom', OPENID, weekKey, event.confirmationToken, event.confirmationText, dataScope,
+      { groups, timeRange }
+    );
+    if (!guard.success) return guard;
+
+    const weekStartDate = getWeekStartDate(weekKey);
+    const collections = [];
+    groups.forEach(groupKey => {
+      (CLEANUP_GROUPS[groupKey] && CLEANUP_GROUPS[groupKey].collections || []).forEach(name => {
+        if (!collections.includes(name)) collections.push(name);
       });
-      return drawResult.result;
+    });
+
+    try {
+      await appendCleanupAudit({
+        action: 'clearCustom',
+        status: 'started',
+        operator_openid: OPENID,
+        week_key: weekKey,
+        groups,
+        timeRange,
+        preview: guard.preview
+      }, dataScope);
+
+      const details = {};
+      for (const baseName of collections) {
+        const filter = customCollectionFilter(baseName, timeRange, weekKey, weekStartDate, OPENID);
+        if (filter.skip) {
+          details[baseName] = 0;
+          continue;
+        }
+        if (filter.weekDocId) {
+          let removed = 0;
+          try {
+            await db.collection(dataScope.collection(baseName)).doc(filter.weekDocId).remove();
+            removed = 1;
+          } catch (e) { /* 文档不存在则忽略 */ }
+          details[baseName] = removed;
+          continue;
+        }
+        details[baseName] = await removeAll(dataScope.collection(baseName), filter.where);
+        if (baseName === 'configs') details.configs_preserved = PRESERVED_CONFIG_DOCS.length;
+        if (baseName === 'users') {
+          await db.collection(usersCollection).where({ openid: OPENID }).update({
+            data: {
+              role: 'superadmin',
+              last_admin_verify: db.serverDate(),
+              preserved_after_test_cleanup: true
+            }
+          });
+          details.users_preserved = 1;
+        }
+      }
+
+      try {
+        await appendCleanupAudit({
+          action: 'clearCustom',
+          status: 'success',
+          operator_openid: OPENID,
+          week_key: weekKey,
+          groups,
+          timeRange,
+          details
+        }, dataScope);
+      } catch (auditErr) {
+        console.error('[testTool] 完成日志写入失败:', auditErr.message);
+      }
+
+      return {
+        success: true,
+        message: '所选测试数据已清理',
+        details
+      };
     } catch (err) {
-      console.warn('[testTool] 抽取失败:', err.message || '未知错误');
-      return { success: false, message: '抽取失败，请检查云函数日志' };
+      try {
+        await appendCleanupAudit({
+          action: 'clearCustom',
+          status: 'failed',
+          operator_openid: OPENID,
+          week_key: weekKey,
+          groups,
+          timeRange,
+          error: err.message
+        }, dataScope);
+      } catch (auditErr) {
+        console.error('[testTool] 失败日志写入失败:', auditErr.message);
+      }
+      console.error('[testTool] 分模块清理失败:', err.message);
+      return { success: false, message: '清理未完整完成，请检查云函数日志' };
     }
   }
 
@@ -816,9 +1041,28 @@ exports.main = async (event) => {
     }
 
     try {
+      let beforeState = { forceOpen: false, forceClose: false };
+      try {
+        const beforeRes = await db.collection(configsCollection).doc('channel_override').get();
+        if (beforeRes && beforeRes.data) {
+          beforeState = {
+            forceOpen: beforeRes.data.forceOpen === true,
+            forceClose: beforeRes.data.forceClose === true
+          };
+        }
+      } catch (_) {}
+
       // set 同时覆盖“文档已存在”和“首次创建”两种情况。
       // update 在文档不存在时可能只返回 updated=0 而不抛错，不能用于这里的 upsert。
       await db.collection(configsCollection).doc('channel_override').set({ data });
+      await recordAuditEvent(dataScope, {
+        action: 'channel.toggle',
+        operator_openid: OPENID,
+        target_type: 'config',
+        target_id: 'channel_override',
+        before: beforeState,
+        after: { mode, forceOpen: data.forceOpen, forceClose: data.forceClose }
+      });
       return { success: true, message: msg };
     } catch (outerErr) {
       console.error('[toggleChannel] 意外异常:', outerErr.message);
@@ -833,11 +1077,15 @@ exports.main = async (event) => {
       const res = await db.collection(configsCollection).doc('channel_override').get();
       return {
         success: true,
-        forceOpen: res.data.forceOpen === true,
-        forceClose: res.data.forceClose === true
+        forceOpen: Boolean(res && res.data && res.data.forceOpen === true),
+        forceClose: Boolean(res && res.data && res.data.forceClose === true)
       };
     } catch (e) {
-      return { success: true, forceOpen: false, forceClose: false };
+      if (isDocNotFoundError(e)) {
+        return { success: true, forceOpen: false, forceClose: false };
+      }
+      console.warn('[testTool] 获取通道状态失败:', e && (e.errCode || e.code || e.message) || '未知错误');
+      return { success: false, code: 'BACKEND_UNAVAILABLE', message: '无法获取通道状态，请稍后重试' };
     }
   }
 

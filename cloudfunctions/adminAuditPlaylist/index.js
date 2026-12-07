@@ -44,10 +44,14 @@ function normalizeSongName(value) {
     .replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
+function resolveSongKey(value) {
+  return normalizeSongName(value) || String(value || '').normalize('NFKC').trim();
+}
+
 function getSongKey(item) {
   return item && item.song_key
     ? item.song_key
-    : normalizeSongName(item && item.song_name);
+    : resolveSongKey(item && item.song_name);
 }
 
 function toScheduleItem(item) {

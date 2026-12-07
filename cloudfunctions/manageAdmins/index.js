@@ -12,6 +12,21 @@ function isValidDocId(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 && /^[A-Za-z0-9_-]+$/.test(value);
 }
 
+async function recordAuditEvent(scope, entry) {
+  try {
+    await db.collection(scope.collection('system_events')).add({
+      data: Object.assign({
+        category: 'admin_action',
+        severity: 'info',
+        data_scope: scope.testMode ? 'test' : 'production',
+        created_at: db.serverDate()
+      }, entry)
+    });
+  } catch (err) {
+    console.warn('[管理员] 审计日志写入失败:', err && err.message || '未知错误');
+  }
+}
+
 exports.main = async (event, context) => {
   const { action } = event;
   const { OPENID } = cloud.getWXContext();
@@ -78,7 +93,7 @@ exports.main = async (event, context) => {
       const hash = bcrypt.hashSync(code, 10);
 
       // 存储
-      await db.collection(passcodesCollection).add({
+      const addRes = await db.collection(passcodesCollection).add({
         data: {
           code_hash: hash,
           code_preview: preview,
@@ -86,6 +101,14 @@ exports.main = async (event, context) => {
           created_at: db.serverDate(),
           created_by: OPENID
         }
+      });
+
+      await recordAuditEvent(scope, {
+        action: 'admin.passcode_add',
+        operator_openid: OPENID,
+        target_type: 'admin_passcode',
+        target_id: (addRes && addRes._id) || preview,
+        after: { label: label.trim(), code_preview: preview }
       });
 
       // 返回明文（仅此一次）
@@ -104,7 +127,16 @@ exports.main = async (event, context) => {
     }
 
     try {
+      const beforeRes = await db.collection(passcodesCollection).doc(passcodeId).get().catch(() => null);
+      const beforeDoc = beforeRes && beforeRes.data ? { label: beforeRes.data.label, code_preview: beforeRes.data.code_preview } : undefined;
       await db.collection(passcodesCollection).doc(passcodeId).remove();
+      await recordAuditEvent(scope, {
+        action: 'admin.passcode_delete',
+        operator_openid: OPENID,
+        target_type: 'admin_passcode',
+        target_id: passcodeId,
+        before: beforeDoc
+      });
       return { success: true, message: '通行码已删除' };
     } catch (err) {
       console.warn('[管理员] 删除通行码失败:', err.message || '未知错误');
@@ -158,6 +190,15 @@ exports.main = async (event, context) => {
             revoked_at: db.serverDate()
           }
         });
+
+      await recordAuditEvent(scope, {
+        action: 'admin.revoke',
+        operator_openid: OPENID,
+        target_type: 'user',
+        target_id: targetOpenid ? `${targetOpenid.slice(0, 5)}…${targetOpenid.slice(-4)}` : '',
+        before: { role: 'admin' },
+        after: { role: 'user' }
+      });
 
       return { success: true, message: '管理员身份已撤销' };
     } catch (err) {

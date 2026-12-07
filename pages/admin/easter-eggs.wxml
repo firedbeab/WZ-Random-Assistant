@@ -1,5 +1,5 @@
 <page-meta page-style="{{appearanceStyle}} {{viewportStyle}} {{editing || _adminDialogVisible ? 'overflow:hidden;' : 'overflow:auto;'}}" />
-<app-navigation id="pageNavigation" back parent="/pages/admin/admin" />
+<app-navigation id="pageNavigation" parent="/pages/admin/admin" />
 <view class="egg-admin-page admin-page-enter">
 <view class="admin-hero"><view class="admin-heading"><text class="admin-title">管理后台</text></view><text class="environment-tag" wx:if="{{isTestMode}}">测试模式</text></view>
   <block wx:if="{{allowed}}">
@@ -23,10 +23,10 @@
       <view class="egg-editor-body">
         <text class="egg-edit-hint">直接编辑上下文案，留空使用默认内容。</text>
         <view class="egg-editor-stage">
-          <textarea class="egg-title-editor" auto-height value="{{topText}}" maxlength="40" placeholder="{{previewTop}}" placeholder-class="egg-title-placeholder" bindinput="input" data-field="topText" disabled="{{busy}}" aria-label="上方文字，可留空" id="keyboard-easter-title" data-keyboard-target="#keyboard-easter-title" data-keyboard-layer="overlay" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" />
+          <textarea class="egg-title-editor" auto-height value="{{topText}}" maxlength="40" placeholder="{{previewTop}}" placeholder-class="egg-title-placeholder" bindinput="input" data-field="topText" disabled="{{busy}}" aria-label="上方文字，可留空" id="keyboard-easter-title" data-keyboard-target="#keyboard-easter-title" data-keyboard-layer="overlay" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" fixed="{{true}}" adjust-position="{{false}}" cursor-spacing="24" />
           <view class="egg-stage-photo"><image wx:if="{{imagePath}}" src="{{imagePath}}" mode="aspectFit" bindtap="preview" data-src="{{imagePath}}" /><text wx:else>请在下方选择照片</text></view>
           <text class="egg-photo-hint" wx:if="{{imagePath}}">点击图片查看大图</text>
-          <textarea class="egg-description-editor" auto-height value="{{bottomText}}" maxlength="100" placeholder="{{previewBottom}}" placeholder-class="form-placeholder" bindinput="input" data-field="bottomText" disabled="{{busy}}" aria-label="下方描述，可留空" id="keyboard-easter-description" data-keyboard-target="#keyboard-easter-description" data-keyboard-layer="overlay" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" />
+          <textarea class="egg-description-editor" auto-height value="{{bottomText}}" maxlength="100" placeholder="{{previewBottom}}" placeholder-class="form-placeholder" bindinput="input" data-field="bottomText" disabled="{{busy}}" aria-label="下方描述，可留空" id="keyboard-easter-description" data-keyboard-target="#keyboard-easter-description" data-keyboard-layer="overlay" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" fixed="{{true}}" adjust-position="{{false}}" cursor-spacing="24" />
         </view>
         <button class="egg-replace-photo" bindtap="chooseImage" disabled="{{busy}}">{{imagePath ? '换一张照片' : '选择照片'}}</button>
         <view class="enabled-field"><text>启用此条目</text><switch checked="{{enabled}}" color="{{themeColors.accent}}" bindchange="toggleEditor" disabled="{{busy}}" /></view>

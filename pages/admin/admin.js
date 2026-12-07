@@ -2,7 +2,20 @@ const feedback = require('../../utils/admin-feedback');
 const conflict = require('../../utils/schedule-conflict');
 const theme = require('../../utils/theme');
 // pages/admin/admin.js
-const { cloudCall, collectionName, isTestMode, storageKey } = require('../../utils/runtime');
+const { cloudCall, collectionName, isTestMode, canSwitchTestMode, setTestMode, storageKey } = require('../../utils/runtime');
+
+function isEnvSwitchSupported() {
+  return typeof canSwitchTestMode === 'function' ? canSwitchTestMode() : false;
+}
+
+const DEFAULT_CLEANUP_GROUPS = [
+  { key: 'submissions_schedules', label: '点歌与排期', desc: '投稿、排期、异常记录、计数器、点赞', checked: true },
+  { key: 'codes_subscriptions', label: '验证码与订阅', desc: '测试验证码、消息订阅记录', checked: true },
+  { key: 'feedback_polls', label: '反馈与投票', desc: '反馈、投票、选项票数、频控', checked: true },
+  { key: 'articles', label: '使用说明与更新日志', desc: '说明条目与更新日志', checked: false },
+  { key: 'accounts_auth', label: '测试账号与通行码', desc: '用户记录（保留当前超管）、通行码', checked: false },
+  { key: 'audit_configs', label: '测试审计与临时配置', desc: '事件日志、临时配置（保留白名单/开关/彩蛋）', checked: false }
+];
 
 // 订阅消息模板 ID（管理员：参与活动提醒）
 const ADMIN_TPL_ID = 'G9y63KY2Q0mPOS-ML_PtxVu9wqE5xKqVnnNgEFtPC_8';
@@ -28,6 +41,9 @@ function currentWeekKey() {
 Page(theme.page(feedback.page({
   data: {
     isTestMode: isTestMode(),
+    canSwitchTestMode: isEnvSwitchSupported(),
+    cleanupTimeRange: 'week',
+    cleanupGroups: DEFAULT_CLEANUP_GROUPS,
     // 审核相关
     thisWeekKey: currentWeekKey(),
     scheduleWeekKey: '',
@@ -112,10 +128,16 @@ Page(theme.page(feedback.page({
     const app = getApp();
 
     // 先使用已加载的云端角色初始化界面，随后再次从服务端校验
-    const isTestEnv = app.globalData.isTestEnv || false;
+    const currentTestMode = isTestMode();
+    const isTestEnv = (app.globalData.isTestMode || currentTestMode) || false;
     const isSuperAdmin = (app.globalData.userInfo &&
                           app.globalData.userInfo.role === 'superadmin') || false;
-    this.setData({ isTestEnv: isTestEnv || isSuperAdmin, isSuperAdmin });
+    this.setData({
+      isTestMode: currentTestMode,
+      canSwitchTestMode: isEnvSwitchSupported(),
+      isTestEnv: isTestEnv || isSuperAdmin,
+      isSuperAdmin
+    });
 
     // 每次进入都从服务端校验权限，确保被撤销的管理员立即失效
     this.checkPermissionFromCloud();
@@ -125,6 +147,7 @@ Page(theme.page(feedback.page({
   async onPullDownRefresh() {
     if (this.data.batchRemoving || this.data.publishing) { wx.stopPullDownRefresh(); return; }
     await this.loadPlaylist(false);
+    if (!feedback.isLive(this)) return;
     if (this.data.currentTab === 'codes') await this.loadCodeList({ force: true });
     if (this.data.currentTab === 'admins') await Promise.all([this.loadPasscodeList(), this.loadAdminList()]);
     if (this.data.currentTab === 'test') await Promise.all([this.loadTestStats(), this.loadChannelStatus()]);
@@ -133,9 +156,31 @@ Page(theme.page(feedback.page({
   },
 
   onShow() {
+    const currentTestMode = isTestMode();
+    const canSwitch = isEnvSwitchSupported();
+    if (currentTestMode !== this.data.isTestMode || canSwitch !== this.data.canSwitchTestMode) {
+      this.setData({ isTestMode: currentTestMode, canSwitchTestMode: canSwitch });
+    }
     if (this.data.currentTab === 'help' && this.data.isSuperAdmin) {
       this.loadHelpArticles(false);
     }
+  },
+
+  async onToggleRuntimeEnv() {
+    if (!this.data.isSuperAdmin || !isEnvSwitchSupported() || typeof setTestMode !== 'function') return;
+    const nextTestMode = !isTestMode();
+    const res = await feedback.showModal(this, {
+      title: nextTestMode ? '切换到测试环境？' : '切换回正式环境？',
+      content: nextTestMode
+        ? '切换后所有数据读写都会进入测试环境（test_），不会影响正式数据。'
+        : '切换后将立即恢复正式环境视图，所有操作都会作用到真实数据。',
+      confirmText: nextTestMode ? '切到测试环境' : '切到正式环境',
+      danger: !nextTestMode
+    });
+    if (!res.confirm || !feedback.isLive(this)) return;
+    setTestMode(nextTestMode);
+    feedback.showToast(this, { title: nextTestMode ? '已切到测试环境' : '已切到正式环境', icon: 'success' });
+    feedback.deferNavigation(this, () => wx.reLaunch({ url: '/pages/admin/admin' }), 400);
   },
 
   onUnload() { feedback.clear(this);
@@ -171,8 +216,11 @@ Page(theme.page(feedback.page({
           isSuperAdmin,
           role
         });
+        const currentTestMode = isTestMode();
         this.setData({
-          isTestEnv: (app.globalData.isTestEnv || false) || isSuperAdmin,
+          isTestMode: currentTestMode,
+          canSwitchTestMode: isEnvSwitchSupported(),
+          isTestEnv: Boolean(app.globalData.isTestMode || currentTestMode) || isSuperAdmin,
           isSuperAdmin
         });
         // 首屏只加载审核页需要的数据；验证码、测试工具和管理员列表改为切页时再加载。
@@ -793,6 +841,7 @@ Page(theme.page(feedback.page({
           revision: this.data.schedule.revision
         }
       });
+      if (!feedback.isLive(this)) return;
       if (res.result.success) {
         // 以服务端实际保存的值为准，整体替换当天数组，避免嵌套数组路径更新失效。
         const resultData = res.result.data || {};
@@ -823,9 +872,10 @@ Page(theme.page(feedback.page({
         if (!this.handleScheduleError(res.result.message)) toastLater(this, { title: res.result.message, icon: 'none' });
       }
     } catch (err) {
+      if (!feedback.isLive(this)) return;
       if (!this.handleScheduleError(err)) toastLater(this, { title: '保存失败', icon: 'none' });
     } finally {
-      if (this.data.noteSaving) this.setData({ noteSaving: false });
+      if (feedback.isLive(this) && this.data.noteSaving) this.setData({ noteSaving: false });
     }
   },
 
@@ -903,15 +953,16 @@ Page(theme.page(feedback.page({
         data: { action: 'list' }
       });
       if (res.result.success) {
+        if (!feedback.isLive(this)) return;
         this._codeListAt = now;
         this.setData({ codeList: res.result.data });
         try { wx.setStorageSync(cacheKey, { list: res.result.data, at: now }); } catch (_) { /* 忽略写缓存失败 */ }
-      } else if (!silent) {
+      } else if (!silent && feedback.isLive(this)) {
         toastLater(this, { title: res.result.message, icon: 'none' });
       }
     } catch (err) {
       console.warn('加载验证码列表失败');
-      if (!silent && this.data.codeList.length === 0) toastLater(this, { title: '验证码加载失败', icon: 'none' });
+      if (!silent && feedback.isLive(this) && this.data.codeList.length === 0) toastLater(this, { title: '验证码加载失败', icon: 'none' });
     }
   },
 
@@ -952,11 +1003,11 @@ Page(theme.page(feedback.page({
   },
 
   onEditCode(e) {
-    const { id, code } = e.currentTarget.dataset;
+    const { id, code, expireDate } = e.currentTarget.dataset;
     this.setData({
       showCodeModal: true,
       newCode: code,
-      newExpireDate: '',
+      newExpireDate: expireDate || '',
       editingCodeId: id
     });
   },
@@ -1075,7 +1126,7 @@ Page(theme.page(feedback.page({
         name: 'testTool',
         data: { action: 'stats' }
       });
-      if (res.result.success) {
+      if (res.result.success && feedback.isLive(this)) {
         this.setData({ testStats: res.result.data });
       }
     } catch (err) {
@@ -1110,11 +1161,11 @@ Page(theme.page(feedback.page({
       let mode = 'normal';
       if (ret.result.forceClose) mode = 'close';
       else if (ret.result.forceOpen) mode = 'open';
-      this.setData({ channelMode: mode });
+      if (feedback.isLive(this)) this.setData({ channelMode: mode });
     } catch (e) {
-      this.setData({ channelMode: '' });
+      if (feedback.isLive(this)) this.setData({ channelMode: '' });
     } finally {
-      this.setData({ channelLoading: false });
+      if (feedback.isLive(this)) this.setData({ channelLoading: false });
     }
   },
 
@@ -1372,6 +1423,106 @@ Page(theme.page(feedback.page({
     });
   },
 
+  setCleanupTimeRange(e) {
+    const range = e.currentTarget.dataset.range === 'week' ? 'week' : 'all';
+    if (range !== this.data.cleanupTimeRange) this.setData({ cleanupTimeRange: range });
+  },
+
+  toggleCleanupGroup(e) {
+    const key = e.currentTarget.dataset.key;
+    const cleanupGroups = (this.data.cleanupGroups || []).map(item =>
+      item.key === key ? Object.assign({}, item, { checked: !item.checked }) : item
+    );
+    this.setData({ cleanupGroups });
+  },
+
+  async onTestClearCustom() {
+    const groups = (this.data.cleanupGroups || []).filter(item => item.checked).map(item => item.key);
+    const timeRange = this.data.cleanupTimeRange === 'week' ? 'week' : 'all';
+    if (groups.length === 0) {
+      toastLater(this, { title: '请至少选择一个清理模块', icon: 'none' });
+      return;
+    }
+
+    feedback.showLoading(this, { title: '统计影响范围...' });
+    let previewResult;
+    try {
+      const ret = await cloudCall({
+        name: 'testTool',
+        data: { action: 'previewCleanup', scope: 'custom', groups, timeRange }
+      });
+      previewResult = ret.result;
+    } catch (err) {
+      feedback.hideLoading(this);
+      toastLater(this, { title: '无法获取清理预览', icon: 'none' });
+      return;
+    }
+    feedback.hideLoading(this);
+    if (!feedback.isLive(this)) return;
+
+    if (!previewResult || !previewResult.success) {
+      feedback.showModal(this, {
+        title: previewResult && previewResult.blocked ? '生产保护已开启' : '无法继续',
+        content: (previewResult && previewResult.message) || '无法获取清理预览',
+        showCancel: false
+      });
+      return;
+    }
+
+    const preview = previewResult.preview || {};
+    const selectedLabels = (this.data.cleanupGroups || []).filter(item => item.checked).map(item => item.label).join('、');
+    const rangeText = timeRange === 'week' ? `仅本周（${previewResult.weekKey || ''}）` : '全部时间';
+    const protectionTips = [];
+    if (preview.configs_preserved) protectionTips.push('保留白名单/开关/彩蛋/清理审计');
+    if (preview.users_preserved) protectionTips.push('保留当前超管身份');
+    const protectionLine = protectionTips.length ? `\n已自动保护：${protectionTips.join('，')}。` : '';
+    const confirmationText = previewResult.confirmationText;
+
+    feedback.showModal(this, {
+      title: '确认分模块清理',
+      content: `范围：${rangeText}\n模块：${selectedLabels}\n预计清理共 ${preview.total || 0} 条记录。${protectionLine}\n请输入“${confirmationText}”确认，令牌两分钟内有效。`,
+      editable: true,
+      placeholderText: `输入“${confirmationText}”`,
+      success: async (res) => {
+        if (!res.confirm || !feedback.isLive(this)) return;
+        if (res.content !== confirmationText) {
+          toastLater(this, { title: '输入不匹配，已取消', icon: 'none' });
+          return;
+        }
+
+        feedback.showLoading(this, { title: '清空中...' });
+        try {
+          const ret = await cloudCall({
+            name: 'testTool',
+            data: {
+              action: 'clearCustom',
+              groups,
+              timeRange,
+              confirmationToken: previewResult.confirmationToken,
+              confirmationText
+            }
+          });
+          feedback.hideLoading(this);
+          if (!feedback.isLive(this)) return;
+          if (ret.result.success) {
+            toastLater(this, { title: '清理完成', icon: 'success' });
+            this.setData({ testStats: null });
+            this.loadTestStats();
+          } else {
+            feedback.showModal(this, {
+              title: '未执行清理',
+              content: ret.result.message || '服务端拒绝了本次操作',
+              showCancel: false
+            });
+          }
+        } catch (err) {
+          feedback.hideLoading(this);
+          toastLater(this, { title: '清空失败', icon: 'none' });
+        }
+      }
+    });
+  },
+
   onTestClearWeek() {
     this.requestCleanupConfirmation('week');
   },
@@ -1392,6 +1543,7 @@ Page(theme.page(feedback.page({
         name: 'manageAdmins',
         data: { action: 'listPasscodes' }
       });
+      if (!feedback.isLive(this)) return;
       if (res.result.success) {
         const list = res.result.data.map(pc => Object.assign({}, pc, {
           created_at: pc.created_at ? new Date(pc.created_at).toLocaleDateString() : '-'
@@ -1409,6 +1561,7 @@ Page(theme.page(feedback.page({
         name: 'manageAdmins',
         data: { action: 'listAdmins' }
       });
+      if (!feedback.isLive(this)) return;
       if (res.result.success) {
         const list = res.result.data.map(u => Object.assign({}, u, {
           admin_label: u.admin_label || (u.role === 'superadmin' ? '系统预设账号' : '未设置来源标签'),
@@ -1555,15 +1708,16 @@ Page(theme.page(feedback.page({
         name: 'manageHelpContent',
         data: { action: 'listAll' }
       });
+      if (!feedback.isLive(this)) return;
       if (res.result && res.result.success) {
         this.setData({ helpArticleList: res.result.data || [] });
       } else {
         toastLater(this, { title: (res.result && res.result.message) || '加载失败', icon: 'none' });
       }
     } catch (err) {
-      toastLater(this, { title: '说明列表加载失败', icon: 'none' });
+      if (feedback.isLive(this)) toastLater(this, { title: '说明列表加载失败', icon: 'none' });
     } finally {
-      this.setData({ helpLoading: false });
+      if (feedback.isLive(this)) this.setData({ helpLoading: false });
     }
   },
 

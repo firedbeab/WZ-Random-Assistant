@@ -156,7 +156,8 @@ function publicArticle(article, scope) {
     summary: article.summary || '',
     content: article.content || '',
     images: Array.isArray(article.images) ? article.images.filter(fileID => isHelpFile(fileID, scope)) : [],
-    sort_order: Number(article.sort_order) || 0
+    sort_order: Number(article.sort_order) || 0,
+    revision: article.revision || 1
   };
 }
 
@@ -288,7 +289,8 @@ exports.main = async (event) => {
         summary: article.summary || '',
         images: Array.isArray(article.images) ? article.images.filter(fileID => isHelpFile(fileID, scope)) : [],
         is_published: Boolean(article.is_published),
-        sort_order: Number(article.sort_order) || 0
+        sort_order: Number(article.sort_order) || 0,
+        revision: article.revision || 1
       })));
     }
 
@@ -300,6 +302,7 @@ exports.main = async (event) => {
           images: [],
           is_published: true,
           sort_order: index + 1,
+          revision: 1,
           created_at: db.serverDate(),
           updated_at: db.serverDate(),
           created_by: OPENID,
@@ -320,7 +323,8 @@ exports.main = async (event) => {
         content: res.data.content || '',
         images: Array.isArray(res.data.images) ? res.data.images.filter(fileID => isHelpFile(fileID, scope)) : [],
         is_published: Boolean(res.data.is_published),
-        sort_order: Number(res.data.sort_order) || 0
+        sort_order: Number(res.data.sort_order) || 0,
+        revision: res.data.revision || 1
       });
     }
 
@@ -399,14 +403,30 @@ exports.main = async (event) => {
         content,
         images,
         is_published: isPublished,
+        revision: 1,
         updated_at: db.serverDate(),
         updated_by: OPENID
       };
 
       if (articleId) {
-        const oldRes = await db.collection(collectionName).doc(articleId).get();
-        const oldImages = Array.isArray(oldRes.data.images) ? oldRes.data.images : [];
-        await db.collection(collectionName).doc(articleId).update({ data: commonData });
+        const tx = await db.startTransaction();
+        let oldImages = [];
+        try {
+          const oldRes = await tx.collection(collectionName).doc(articleId).get();
+          const currentRevision = (oldRes.data && oldRes.data.revision) || 1;
+          if (!oldRes.data || event.revision !== currentRevision) {
+            await tx.rollback();
+            return { ...failure('说明已被其他管理员修改，请返回刷新后再编辑'), code: 'CONFLICT' };
+          }
+          oldImages = Array.isArray(oldRes.data.images) ? oldRes.data.images : [];
+          await tx.collection(collectionName).doc(articleId).update({
+            data: Object.assign({}, commonData, { revision: currentRevision + 1 })
+          });
+          await tx.commit();
+        } catch (err) {
+          try { await tx.rollback(); } catch (_) {}
+          throw err;
+        }
         await deleteHelpFiles(oldImages.filter(fileID => !images.includes(fileID)), scope);
         return success({ _id: articleId });
       }

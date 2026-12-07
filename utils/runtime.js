@@ -1,5 +1,6 @@
 const PROD_ENV_ID = 'cloud1-d4g1y0o4n24d45fe6';
 const TEST_PREFIX = 'test_';
+const TEST_MODE_STORAGE_KEY = 'dgzs_test_mode_override';
 
 function getEnvVersion() {
   try {
@@ -8,13 +9,45 @@ function getEnvVersion() {
       ? info.miniProgram.envVersion
       : 'develop';
   } catch (err) {
-    // 无法确认版本时采用测试模式，避免开发过程误写正式数据。
+    // 无法确认版本时按开发版本处理；数据域默认仍以正式环境为主。
     return 'develop';
   }
 }
 
-function isTestMode() {
+function canSwitchTestMode() {
   return getEnvVersion() !== 'release';
+}
+
+function isTestMode() {
+  if (!canSwitchTestMode()) return false;
+  try {
+    return typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function'
+      ? wx.getStorageSync(TEST_MODE_STORAGE_KEY) === true
+      : false;
+  } catch (_) {
+    return false;
+  }
+}
+
+function setTestMode(enabled) {
+  const next = canSwitchTestMode() && Boolean(enabled);
+  try {
+    if (typeof wx !== 'undefined') {
+      if (next && typeof wx.setStorageSync === 'function') {
+        wx.setStorageSync(TEST_MODE_STORAGE_KEY, true);
+      } else if (!next && typeof wx.removeStorageSync === 'function') {
+        wx.removeStorageSync(TEST_MODE_STORAGE_KEY);
+      }
+    }
+  } catch (_) {}
+  try {
+    const app = typeof getApp === 'function' ? getApp() : null;
+    if (app && app.globalData) {
+      app.globalData.isTestMode = next;
+      app.globalData.runtime = runtimeInfo();
+    }
+  } catch (_) {}
+  return next;
 }
 
 function collectionName(baseName) {
@@ -42,19 +75,24 @@ function cloudCall(options) {
 
 function runtimeInfo() {
   const envVersion = getEnvVersion();
+  const testMode = isTestMode();
   return {
     cloudEnvId: PROD_ENV_ID,
     envVersion,
-    isTestMode: envVersion !== 'release',
-    collectionPrefix: envVersion !== 'release' ? TEST_PREFIX : ''
+    isTestMode: testMode,
+    canSwitchTestMode: envVersion !== 'release',
+    collectionPrefix: testMode ? TEST_PREFIX : ''
   };
 }
 
 module.exports = {
   PROD_ENV_ID,
   TEST_PREFIX,
+  TEST_MODE_STORAGE_KEY,
   getEnvVersion,
+  canSwitchTestMode,
   isTestMode,
+  setTestMode,
   collectionName,
   storageKey,
   cloudCall,

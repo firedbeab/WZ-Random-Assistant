@@ -51,7 +51,7 @@ return theme.page(feedback.page({
   },
   onShow(){if(changelog&&this._articleLoaded){this.loadArticles(false);this.loadLogAdmin();}},
   async loadLogAdmin(){
-    try{const cap=await cloudCall({name:serviceName,data:{action:'getCapabilities'}});if(!cap.result||!cap.result.success)return;const canEdit=!!cap.result.data.canEdit;this.setData({canEdit});if(canEdit){const r=await cloudCall({name:serviceName,data:{action:'listAll'}});if(r.result&&r.result.success)this.setData({drafts:r.result.data.filter(a=>!a.is_published)});}}catch(_){}
+    try{const cap=await cloudCall({name:serviceName,data:{action:'getCapabilities'}});if(!feedback.isLive(this)||!cap.result||!cap.result.success)return;const canEdit=!!cap.result.data.canEdit;this.setData({canEdit});if(canEdit){const r=await cloudCall({name:serviceName,data:{action:'listAll'}});if(feedback.isLive(this)&&r.result&&r.result.success)this.setData({drafts:r.result.data.filter(a=>!a.is_published)});}}catch(_){}
   },
   newLog(){if(this.data.canEdit)wx.navigateTo({url:'/pages/admin/help-editor?kind=changelog'});},
   editLog(e){if(this.data.canEdit)wx.navigateTo({url:'/pages/admin/help-editor?kind=changelog&id='+encodeURIComponent(e.currentTarget.dataset.id)});},
@@ -70,6 +70,7 @@ return theme.page(feedback.page({
         name: serviceName,
         data: { action: 'listPublished' }
       });
+      if (!feedback.isLive(this)) return;
       if (!res.result || !res.result.success) {
         // 区分“没有权限”和“网络/其它失败”，避免把权限拒绝说成网络问题误导排查。
         const error = new Error((res.result && res.result.message) || 'load failed');
@@ -92,12 +93,14 @@ return theme.page(feedback.page({
       const opened = displayArticles.filter(article => article._opened && Array.isArray(article.images) && article.images.length > 0);
       opened.forEach(article => this.prepareImages(article.images));
     } catch (err) {
+      if (!feedback.isLive(this)) return;
       const code = (err && err.code) || '';
       const denied = code === 'TEST_ACCESS_DENIED' || code === 'FORBIDDEN' || /权限/.test((err && err.message) || '');
+      const subject = changelog ? '更新日志' : '说明';
       this.setData({
         loading: false,
         loadFailed: this.data.articles.length === 0,
-        loadErrorTitle: denied ? '暂时无法查看说明' : '加载失败',
+        loadErrorTitle: denied ? `暂时无法查看${subject}` : '加载失败',
         loadErrorText: denied ? '当前账号没有查看该内容的权限' : '请检查网络后重试'
       });
     }

@@ -9,6 +9,14 @@ Page(theme.page(feedback.page({
     processStatuses: [{ id: 'received', label: '已收到' }, { id: 'handling', label: '处理中' }, { id: 'done', label: '已处理' }],
     title: '', description: '', options: ['', ''], days: 7, durations: [3, 7, 14], isTestMode: isTestMode() },
   ...community.sheetMethods,
+  goBack() {
+    wx.navigateBack({
+      fail: () => wx.redirectTo({
+        url: '/pages/admin/admin',
+        fail: () => wx.reLaunch({ url: '/pages/index/index' })
+      })
+    });
+  },
   async onLoad() {
     this._alive = true;
     // 服务端先鉴权；即使客户端篡改 allowed，所有管理接口仍验证正式超管身份。

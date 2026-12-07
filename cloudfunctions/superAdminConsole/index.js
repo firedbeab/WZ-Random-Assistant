@@ -54,6 +54,10 @@ function normalizeSongName(value) {
   return String(value || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
+function resolveSongKey(value) {
+  return normalizeSongName(value) || String(value || '').normalize('NFKC').trim();
+}
+
 function sanitize(value, max) {
   if (typeof value !== 'string') return '';
   return value.replace(/[<>]/g, '').trim().slice(0, max);
@@ -114,7 +118,7 @@ function toScheduleItem(item) {
   const normalized = {
     submission_id: item.submission_id || item._id || '',
     song_name: sanitize(item.song_name, 50),
-    song_key: normalizeSongName(item.song_name),
+    song_key: resolveSongKey(item.song_name),
     singer: sanitize(item.singer, 50),
     special_note: sanitize(item.special_note || '', 50),
     is_repeat: item.is_repeat === true,
@@ -225,7 +229,7 @@ exports.main = async event => {
       if (!(await checkText(OPENID, `${songName} ${singer} ${specialNote}`, scope.testMode))) {
         return { success: false, message: '内容包含敏感词，请修改后重试' };
       }
-      const songKey = normalizeSongName(songName);
+      const songKey = resolveSongKey(songName);
       const duplicate = await db.collection(submissions)
         .where({ week_key: before.week_key, song_key: songKey, status: _.nin(['removed', 'rejected']) })
         .limit(5).get();
@@ -274,7 +278,7 @@ exports.main = async event => {
       if (before.status !== 'removed') return { success: false, message: '该记录不是已移除状态' };
       const nextStatus = RESTORABLE_STATUSES.has(before.restore_status) ? before.restore_status : 'pending';
       const duplicate = await db.collection(submissions)
-        .where({ week_key: before.week_key, song_key: before.song_key || normalizeSongName(before.song_name), status: _.nin(['removed', 'rejected']) })
+        .where({ week_key: before.week_key, song_key: before.song_key || resolveSongKey(before.song_name), status: _.nin(['removed', 'rejected']) })
         .limit(2).get();
       if (duplicate.data.some(item => item._id !== event.id)) throw new Error('存在同名内容，请修改后重试');
       await db.collection(submissions).doc(event.id).update({ data: {

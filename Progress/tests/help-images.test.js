@@ -108,12 +108,12 @@ test('说明与日志发布须等自定义确认，取消不保存，确认后�
   }
 });
 
-test('日志编辑携带版本日期和修订号，原说明保存参数不增加日志字段', async () => {
+test('日志与说明编辑均携带修订号，原说明保存参数不增加日志版本字段', async () => {
   for (const isChangelog of [false,true]) {
     const calls=[],f=fixture('pages/admin/help-editor.js',{call:async value=>{calls.push(value);return {result:{success:true,data:{_id:'saved'}}};}}),p=f.page;
     p.data.title='标题';p.data.content='正文';p.data.isChangelog=isChangelog;p.data.serviceName=isChangelog?'manageChangelog':'manageHelpContent';p.data.logVersion='v1.9';p.data.revision=4;
     await p.saveArticle(false);const call=calls.find(c=>c.data.action==='save');assert.equal(call.name,p.data.serviceName);
-    assert.equal(call.data.version,isChangelog?'v1.9':undefined);assert.equal(call.data.revision,isChangelog?4:undefined);
+    assert.equal(call.data.version,isChangelog?'v1.9':undefined);assert.equal(call.data.revision,4);
   }
 });
 

@@ -121,12 +121,14 @@ function iconSources(tokens) {
   }
   return icons;
 }
-function getState() {
+let _cachedIcons = null;
+function getState(options = {}) {
   const resolved = preference.mode === 'system' ? systemMode : preference.mode;
   const tokens = getTokens(resolved, preference.palette, preference.customColor);
-  return { ...preference, resolved, tokens, style: cssVariables(tokens), icons: iconSources(tokens) };
+  const icons = (options.deferIcons && _cachedIcons) ? _cachedIcons : (_cachedIcons = iconSources(tokens));
+  return { ...preference, resolved, tokens, style: cssVariables(tokens), icons };
 }
-function notify() { const state = getState(); listeners.forEach(listener => listener(state)); }
+function notify(options = {}) { const state = getState(options); listeners.forEach(listener => listener(state)); }
 function readSystemMode() {
   const platform = api();
   if (!platform) return;
@@ -171,8 +173,10 @@ function refreshSystem() {
 function getNativeColors() { readSystemMode(); return getTokens(systemMode, preference.palette, preference.customColor); }
 function subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 function flushPreference() {
+  const hadPending = Boolean(preferenceTimer);
   clearTimeout(preferenceTimer); preferenceTimer = null;
   try { if (api() && api().setStorageSync) api().setStorageSync(STORAGE_KEY, { ...preference }); } catch (_) {}
+  if (hadPending) notify();
 }
 function setPreference(next, options = {}) {
   if (!next || !validMode(next.mode)) return false;
@@ -183,7 +187,7 @@ function setPreference(next, options = {}) {
   readSystemMode();
   if (options.deferSave) { clearTimeout(preferenceTimer); preferenceTimer = setTimeout(flushPreference, 120); }
   else flushPreference();
-  notify();
+  notify({ deferIcons: Boolean(options.deferSave) });
   return true;
 }
 function viewData(state = getState()) {

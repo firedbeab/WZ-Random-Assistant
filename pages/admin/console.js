@@ -32,6 +32,14 @@ const ACTION_LABELS = {
   'schedule.skip_day': '跳过整日排期',
   'counter.set': '手动调整计数器',
   'counter.recalculate': '重新计算计数器',
+  'channel.toggle': '切换点歌通道',
+  'weekly_code.add': '添加验证码',
+  'weekly_code.update': '编辑验证码',
+  'weekly_code.publish': '发布验证码',
+  'weekly_code.delete': '删除验证码',
+  'admin.passcode_add': '生成管理员通行码',
+  'admin.passcode_delete': '删除管理员通行码',
+  'admin.revoke': '撤销管理员权限',
   'admin_verify.failed': '管理员验证失败',
   'admin_verify.blocked': '管理员验证被锁定',
   'admin_verify.success': '管理员验证成功',
@@ -210,9 +218,9 @@ Page(theme.page(feedback.page({
       if (this.data.mode === 'events') await this.loadEvents();
       if (this.data.mode === 'counters') await this.loadCounters();
     } catch (err) {
-      feedback.showToast(this, { title: err.message || '加载失败', icon: 'none' });
+      if (feedback.isLive(this)) feedback.showToast(this, { title: err.message || '加载失败', icon: 'none' });
     } finally {
-      this.setData({ loading: false });
+      if (feedback.isLive(this)) this.setData({ loading: false });
     }
   },
 
@@ -237,6 +245,7 @@ Page(theme.page(feedback.page({
       keyword: this.data.keyword,
       pageSize: 50
     });
+    if (!feedback.isLive(this)) return;
     this.setData({
       submissions: (result.data || []).map(displaySubmission),
       submissionTotal: result.total || 0,
@@ -283,11 +292,12 @@ Page(theme.page(feedback.page({
         id: item._id, songName: item.song_name,
         singer: item.singer, specialNote: item.special_note || ''
       });
+      if (!feedback.isLive(this)) return;
       this.closeSubmissionEditor();
       await this.loadSubmissions();
-      feedback.showToast(this, { title: '已保存', icon: 'success' });
+      if (feedback.isLive(this)) feedback.showToast(this, { title: '已保存', icon: 'success' });
     } catch (err) {
-      feedback.showToast(this, { title: err.message, icon: 'none' });
+      if (feedback.isLive(this)) feedback.showToast(this, { title: err.message, icon: 'none' });
     } finally { feedback.hideLoading(this); }
   },
 
@@ -325,14 +335,16 @@ Page(theme.page(feedback.page({
 
   async loadSchedules() {
     const result = await this.call('listSchedules');
+    if (!feedback.isLive(this)) return;
     this.setData({ schedules: result.data || [], scheduleDraft: null, scheduleConflict: false, scheduleEditing: false, scheduleDirty: false });
   },
   async openSchedule(e) {
     try {
       const result = await this.call('getSchedule', { id: e.currentTarget.dataset.id });
+      if (!feedback.isLive(this)) return;
       this._savedSchedule = JSON.parse(JSON.stringify(result.data));
       this.setData({ scheduleDraft: result.data, scheduleConflict: false, scheduleEditing: false, scheduleDirty: false });
-    } catch (err) { feedback.showToast(this, { title: err.message, icon: 'none' }); }
+    } catch (err) { if (feedback.isLive(this)) feedback.showToast(this, { title: err.message, icon: 'none' }); }
   },
   confirmDiscardSchedule(continueAction) {
     if (this.data.scheduleSaving) return;
@@ -449,6 +461,7 @@ Page(theme.page(feedback.page({
   async loadEvents() {
     const category = this.data.eventCategories[this.data.eventCategoryIndex].value;
     const result = await this.call('listEvents', { category, pageSize: 50 });
+    if (!feedback.isLive(this)) return;
     this.setData({ events: (result.data || []).map(displayEvent) });
   },
   toggleEvent(e) {
@@ -458,11 +471,13 @@ Page(theme.page(feedback.page({
 
   async loadCounters() {
     const result = await this.call('listCounters');
+    if (!feedback.isLive(this)) return;
     this.setData({ counters: result.data || [], counterDetail: null });
   },
   async openCounter(e) {
     try {
       const result = await this.call('getCounterDetail', { weekKey: e.currentTarget.dataset.week });
+      if (!feedback.isLive(this)) return;
       this.setData({
         counterDetail: result.data,
         counterCountInput: String(result.data.counter.count || 0),

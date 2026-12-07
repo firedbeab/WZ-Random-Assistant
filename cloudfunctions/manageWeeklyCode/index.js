@@ -26,6 +26,21 @@ function getWeekKey(bjTime) {
   return sun.toISOString().split('T')[0];
 }
 
+async function recordAuditEvent(scope, entry) {
+  try {
+    await db.collection(scope.collection('system_events')).add({
+      data: Object.assign({
+        category: 'admin_action',
+        severity: 'info',
+        data_scope: scope.testMode ? 'test' : 'production',
+        created_at: db.serverDate()
+      }, entry)
+    });
+  } catch (err) {
+    console.warn('[验证码] 审计日志写入失败:', err && err.message || '未知错误');
+  }
+}
+
 exports.main = async (event, context) => {
   const { action, codeId, code, expireDate } = event;
   const scope = createDataScope(event);
@@ -102,7 +117,7 @@ exports.main = async (event, context) => {
       const bjTime = new Date(now.getTime() + 8 * 60 * 60 * 1000);
       const weekKey = getWeekKey(bjTime);
 
-      await db.collection(codesCollection).add({
+      const addRes = await db.collection(codesCollection).add({
         data: {
           code,
           week_key: weekKey,
@@ -113,6 +128,14 @@ exports.main = async (event, context) => {
           description: '管理员手动添加',
           created_at: db.serverDate()
         }
+      });
+      await recordAuditEvent(scope, {
+        action: 'weekly_code.add',
+        operator_openid: OPENID,
+        target_type: 'weekly_code',
+        target_id: (addRes && addRes._id) || code,
+        week_key: weekKey,
+        after: { code, expire_date: expireDate, is_published: false }
       });
       return { success: true, message: '添加成功' };
     } catch (err) {
@@ -149,6 +172,15 @@ exports.main = async (event, context) => {
       await db.collection(codesCollection).doc(codeId).update({
         data: { code, expire_date: expireDate }
       });
+      await recordAuditEvent(scope, {
+        action: 'weekly_code.update',
+        operator_openid: OPENID,
+        target_type: 'weekly_code',
+        target_id: codeId,
+        week_key: docRes.data.week_key || '',
+        before: { code: docRes.data.code, expire_date: docRes.data.expire_date },
+        after: { code, expire_date: expireDate }
+      });
       return { success: true, message: '保存成功' };
     } catch (err) {
       console.warn('[验证码] 保存失败:', err.message || '未知错误');
@@ -170,6 +202,15 @@ exports.main = async (event, context) => {
       await db.collection(codesCollection).doc(codeId).update({
         data: { is_published: true }
       });
+      await recordAuditEvent(scope, {
+        action: 'weekly_code.publish',
+        operator_openid: OPENID,
+        target_type: 'weekly_code',
+        target_id: codeId,
+        week_key: docRes.data.week_key || '',
+        before: { code: docRes.data.code, is_published: false },
+        after: { code: docRes.data.code, is_published: true }
+      });
       return { success: true, message: '发布成功' };
     } catch (err) {
       console.warn('[验证码] 发布失败:', err.message || '未知错误');
@@ -189,6 +230,14 @@ exports.main = async (event, context) => {
       }
 
       await db.collection(codesCollection).doc(codeId).remove();
+      await recordAuditEvent(scope, {
+        action: 'weekly_code.delete',
+        operator_openid: OPENID,
+        target_type: 'weekly_code',
+        target_id: codeId,
+        week_key: docRes.data.week_key || '',
+        before: { code: docRes.data.code, expire_date: docRes.data.expire_date, is_published: false }
+      });
       return { success: true, message: '删除成功' };
     } catch (err) {
       console.warn('[验证码] 删除失败:', err.message || '未知错误');

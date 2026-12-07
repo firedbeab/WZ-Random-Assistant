@@ -77,6 +77,17 @@ function normalizeSongName(value) {
     .replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
+function resolveSongKey(value) {
+  return normalizeSongName(value) || String(value || '').normalize('NFKC').trim();
+}
+
+function isDocNotFoundError(err) {
+  if (!err) return false;
+  if (err.errCode === -502003 || err.code === 'DATABASE_DOC_NOT_EXIST') return true;
+  const msg = String(err.errMsg || err.message || '');
+  return /does not exist|document.*not exist|not found|DOCUMENT_NOT_EXIST/i.test(msg);
+}
+
 // 新记录直接用 song_key 精确判重；同时扫描最多 250 条旧记录，兼容升级前
 // 没有 song_key 的数据。removed / rejected 不再占用同名限制。
 async function inspectWeekSubmissions(transaction, submissionsCollection, weekKey, songKey) {
@@ -100,7 +111,7 @@ async function inspectWeekSubmissions(transaction, submissionsCollection, weekKe
   const isActive = item => !['removed', 'rejected'].includes(item.status);
   const exactDuplicate = exact.data.some(isActive);
   const legacyDuplicate = legacy.data.some(item =>
-    isActive(item) && !item.song_key && normalizeSongName(item.song_name) === songKey
+    isActive(item) && !item.song_key && resolveSongKey(item.song_name) === songKey
   );
 
   return {
@@ -151,10 +162,10 @@ exports.main = async (event, context) => {
   const title = sanitize(rawTitle);
   const remark = sanitize(rawRemark);
   const specialNote = sanitize(rawSpecialNote || '');
-  const songKey = normalizeSongName(title);
+  const songKey = resolveSongKey(title);
 
   // 1. 基础参数校验
-  if (!weeklyCode || !title || !remark) {
+  if (!weeklyCode || !title || !remark || !songKey) {
     return { success: false, message: '参数不完整，请检查网络和输入' };
   }
 
@@ -162,15 +173,20 @@ exports.main = async (event, context) => {
   const now = new Date();
   const bjTime = new Date(now.getTime() + 8 * 60 * 60 * 1000);
 
-  // 检查超管通道开关
+  // 检查超管通道开关（区分“配置文档不存在”与数据库瞬时异常）
   let channelForceOpen = false;
   let channelForceClose = false;
   try {
     const overrideRes = await db.collection(configsCollection).doc('channel_override').get();
-    channelForceOpen = overrideRes.data.forceOpen === true;
-    channelForceClose = overrideRes.data.forceClose === true;
+    if (overrideRes && overrideRes.data) {
+      channelForceOpen = overrideRes.data.forceOpen === true;
+      channelForceClose = overrideRes.data.forceClose === true;
+    }
   } catch (e) {
-    // 文档不存在，忽略
+    if (!isDocNotFoundError(e)) {
+      console.warn('[提交] 通道状态校验异常', { code: e && (e.errCode || e.code) || 'UNKNOWN' });
+      return { success: false, code: 'CHANNEL_CHECK_UNAVAILABLE', message: '通道状态校验暂时不可用，请稍后重试' };
+    }
   }
 
   // 强制关闭优先于一切：完全锁定通道
@@ -193,26 +209,20 @@ exports.main = async (event, context) => {
   const weekKey = getWeekKey(bjTime); // 基于北京时间获取本周日标识
   try {
     const result = await transactionWithRetry(db, async transaction => {
-      // A. 检查验证码是否有效
+      // A. 检查验证码是否有效（若同码存在历史过期记录，优先命中未过期且已发布的记录）
       const codeRes = await transaction.collection(codesCollection)
         .where({ code: weeklyCode, is_published: true })
-        .limit(1)
+        .limit(20)
         .get();
 
       if (codeRes.data.length === 0) {
         return { success: false, message: '验证码错误' };
       }
 
-      const codeDoc = codeRes.data[0];
-
-      // 【业务确认】：这里未检查 codeDoc.is_used。
-      // 如果验证码是"全班通用"的（多人可用同一码），则不检查 is_used 是对的。
-      // 如果验证码是"一次性"的，则需要检查 is_used。
-
-      // 检查验证码是否过期
       // expire_date 是 YYYY-MM-DD，按北京时间自然日比较；到期日当天仍然有效。
       const bjDateString = bjTime.toISOString().split('T')[0];
-      if (codeDoc.expire_date && codeDoc.expire_date < bjDateString) {
+      const validCodeDoc = codeRes.data.find(doc => !doc.expire_date || doc.expire_date >= bjDateString);
+      if (!validCodeDoc) {
         return { success: false, message: '该验证码已过期' };
       }
 

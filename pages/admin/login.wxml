@@ -23,7 +23,7 @@
       autocorrect="off"
       autocapitalize="none"
       spell-check="false"
-     cursor-spacing="24" adjust-position="{{true}}" />
+     cursor-spacing="24" adjust-position="{{false}}" />
     <text class="toggle-btn" bindtap="toggleShow">
       {{showCode ? '隐藏' : '显示'}}
     </text>

@@ -33,15 +33,21 @@ Page(theme.page(feedback.page({
   selectCategory(e) { this.setData({ category: e.currentTarget.dataset.category }); },
   async load(more = false) {
     if (more && this.data.loading) return;
-    const tab = this.data.tab, seq = this._seq = (this._seq || 0) + 1, field = tab === 'feedback' ? 'entries' : 'polls';
+    const tab = this.data.tab;
+    if (tab !== 'polls') {
+      this._seq = (this._seq || 0) + 1;
+      this.setData({ loading: false, error: '' });
+      return;
+    }
+    const seq = this._seq = (this._seq || 0) + 1;
     this.setData({ loading: true, error: '' });
     try {
-      const result = await community.api(tab === 'feedback' ? 'listMine' : 'listPolls', { offset: more ? this.data.offset : 0 });
+      const result = await community.api('listPolls', { offset: more ? this.data.offset : 0 });
       if (!this._alive || seq !== this._seq) return;
-      const items = result.items.map(tab === 'feedback' ? community.feedbackView : community.pollView);
-      const combined = more ? this.data[field].concat(items) : items;
-      this.setData({ [field]: [...new Map(combined.map(item => [item._id, item])).values()], hasMore: result.hasMore, offset: result.offset });
-      if(tab==='polls')this.updatePollGroups();
+      const items = result.items.map(community.pollView);
+      const combined = more ? this.data.polls.concat(items) : items;
+      this.setData({ polls: [...new Map(combined.map(item => [item._id, item])).values()], hasMore: result.hasMore, offset: result.offset });
+      this.updatePollGroups();
     } catch (e) { if (this._alive && seq === this._seq) this.setData({ error: e.message }); }
     finally { if (this._alive && seq === this._seq) this.setData({ loading: false }); }
   },
