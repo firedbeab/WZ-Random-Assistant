@@ -2,7 +2,14 @@ const feedback = require('../../utils/admin-feedback');
 const theme = require('../../utils/theme');
 // 订阅消息模板 ID（学生：新活动发布提醒）
 const STUDENT_TPL_ID = 'evJj_6Kl8CNKTf5C_j2PtJ6FPmMTbBESvuZ35DfOiGA';
-const { cloudCall, collectionName, isTestMode, storageKey } = require('../../utils/runtime');
+const { cloudCall, isTestMode, storageKey } = require('../../utils/runtime');
+const { reportClientError } = require('../../utils/error-report');
+
+function reportPlaylistError(action, err) {
+  if (typeof reportClientError === 'function') {
+    reportClientError({ page: 'pages/playlist/index', action, err });
+  }
+}
 const { playlistPresentation } = require('../../utils/playlist-presentation');
 
 Page(theme.page(feedback.notifications({
@@ -189,12 +196,9 @@ Page(theme.page(feedback.notifications({
   onLikeNotice(e) { feedback.showToast(this,{title:e.detail.message,duration:4000}); },
 
   async fetchPublishedSchedule(weekKey) {
-    const res = this.data.isTestMode
-      ? await cloudCall({ name: 'getUserInfo', data: { action: 'getPublishedSchedule', weekKey } })
-      : await wx.cloud.database().collection(collectionName('schedules'))
-        .where({ week_key: weekKey, status: 'published' }).limit(1).get();
-    if (this.data.isTestMode && (!res.result || !res.result.success)) throw new Error('SCHEDULE_READ_FAILED');
-    return this.data.isTestMode ? res.result.data : res.data[0];
+    const res = await cloudCall({ name: 'getUserInfo', data: { action: 'getPublishedSchedule', weekKey } });
+    if (!res || !res.result || !res.result.success) throw new Error('SCHEDULE_READ_FAILED');
+    return res.result.data;
   },
 
   // 当前期次完成后，每次进入页面只预取另外两期一次，不改变当前展示/加载状态。
@@ -240,6 +244,7 @@ Page(theme.page(feedback.notifications({
       }
     } catch (err) {
       console.warn('加载排期失败');
+      reportPlaylistError('loadWeekPlaylist', err);
       if (!this._playlistUnloaded && this.data.activeTab === offset && this._playlistRequestId === requestId) {
         this.setData({ loadError: true, showingCached: !!this.data.schedule });
       }
@@ -286,12 +291,14 @@ Page(theme.page(feedback.notifications({
       return;
     }
     try {
-      const db = wx.cloud.database();
       const weekKey = this.getWeekKey();
-      const res = await db.collection(collectionName('message_subscriptions'))
-        .where({ openid: '{openid}', template_id: STUDENT_TPL_ID, type: 'student', week_key: weekKey, consumed: false })
-        .limit(1).get();
-      if (!this._playlistUnloaded) this.setData({ subscribed: res.data.length > 0 });
+      const res = await cloudCall({
+        name: 'getUserInfo',
+        data: { action: 'getSubscriptionStatus', type: 'student', weekKey }
+      });
+      if (!this._playlistUnloaded && res && res.result && res.result.success) {
+        this.setData({ subscribed: Boolean(res.result.data && res.result.data.subscribed) });
+      }
     } catch (e) {
       // 检查失败不影响主流程
     }
@@ -307,36 +314,15 @@ Page(theme.page(feedback.notifications({
     }
     this.setData({ subscribing: true });
     try {
-      const db = wx.cloud.database();
       const weekKey = this.getWeekKey();
-
       const res = await wx.requestSubscribeMessage({ tmplIds: [STUDENT_TPL_ID] });
       if (res[STUDENT_TPL_ID] === 'accept') {
-        const app = getApp();
-        let openid = app && app.globalData && app.globalData.userInfo && app.globalData.userInfo.openid;
-        if (!openid) {
-          const userRes = await cloudCall({ name: 'getUserInfo' });
-          if (userRes.result && userRes.result.success && userRes.result.data && userRes.result.data.openid) {
-            if (app && app.globalData) app.globalData.userInfo = userRes.result.data;
-            openid = userRes.result.data.openid;
-          }
-        }
-        if (!openid) throw new Error('无法确认用户身份，请稍后重试');
-        // 再次检查避免重复创建
-        const existing = await db.collection(collectionName('message_subscriptions'))
-          .where({ openid: '{openid}', template_id: STUDENT_TPL_ID, type: 'student', week_key: weekKey, consumed: false })
-          .limit(1).get();
-        if (existing.data.length === 0) {
-          await db.collection(collectionName('message_subscriptions')).add({
-            data: {
-              openid,
-              template_id: STUDENT_TPL_ID,
-              type: 'student',
-              week_key: weekKey,
-              consumed: false,
-              created_at: db.serverDate()
-            }
-          });
+        const saveRes = await cloudCall({
+          name: 'getUserInfo',
+          data: { action: 'saveSubscription', type: 'student', weekKey }
+        });
+        if (!saveRes || !saveRes.result || !saveRes.result.success) {
+          throw new Error((saveRes && saveRes.result && saveRes.result.message) || '保存订阅失败');
         }
         if (!this._playlistUnloaded) {
           this.setData({ subscribed: true });
@@ -346,6 +332,7 @@ Page(theme.page(feedback.notifications({
     } catch (err) {
       console.warn('订阅失败:', err);
       const errMsg = String((err && err.errMsg) || '');
+      if (!/cancel/i.test(errMsg)) reportPlaylistError('saveSubscription', err);
       if (!this._playlistUnloaded && !/cancel/i.test(errMsg)) {
         feedback.showToast(this, { title: '开启通知失败，请稍后重试', icon: 'none' });
       }

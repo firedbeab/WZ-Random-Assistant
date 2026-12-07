@@ -1,6 +1,13 @@
 const feedback = require('../../utils/admin-feedback');
 const theme = require('../../utils/theme');
-const { cloudCall, collectionName, isTestMode, setTestMode, storageKey } = require('../../utils/runtime');
+const { cloudCall, isTestMode, setTestMode, storageKey } = require('../../utils/runtime');
+const { reportClientError } = require('../../utils/error-report');
+
+function reportIndexError(action, err) {
+  if (typeof reportClientError === 'function') {
+    reportClientError({ page: 'pages/index/index', action, err });
+  }
+}
 
 function lastSubmissionKey() {
   return storageKey('last_submission');
@@ -70,6 +77,7 @@ Page(theme.page(feedback.notifications({
       } catch (err) {
         this._userStatusFailed = true;
         console.warn('获取用户信息失败');
+        reportIndexError('checkUserStatus', err);
         return false;
       }
     },
@@ -172,20 +180,13 @@ Page(theme.page(feedback.notifications({
         // 3. 检查本周是否已有已发布的排期
         //    如果已发布，说明本周流程已结束，重置为"通道已关闭"状态
         try {
-          const pubRes = this.data.isTestMode
-            ? await cloudCall({
-              name: 'getUserInfo',
-              data: { action: 'getPublishedSchedule', weekKey: publishedWeekKey }
-            })
-            : await wx.cloud.database().collection(collectionName('schedules'))
-              .where({ week_key: publishedWeekKey, status: 'published' })
-              .limit(1)
-              .get();
+          const pubRes = await cloudCall({
+            name: 'getUserInfo',
+            data: { action: 'getPublishedSchedule', weekKey: publishedWeekKey }
+          });
           if (token !== this._statusToken) return;
-          if (this.data.isTestMode && (!pubRes.result || !pubRes.result.success)) throw new Error('SCHEDULE_READ_FAILED');
-          const publishedSchedule = this.data.isTestMode
-            ? (pubRes.result && pubRes.result.success ? pubRes.result.data : null)
-            : pubRes.data[0];
+          if (!pubRes || !pubRes.result || !pubRes.result.success) throw new Error('SCHEDULE_READ_FAILED');
+          const publishedSchedule = pubRes.result.data;
           if (publishedSchedule) {
             // 排期已发布 → 清除已提交状态和本地缓存
             wx.removeStorageSync(lastSubmissionKey());
@@ -226,19 +227,12 @@ Page(theme.page(feedback.notifications({
           throw new Error('USER_STATUS_UNAVAILABLE');
         }
 
-        const res = this.data.isTestMode
-          ? await cloudCall({
-            name: 'getUserInfo',
-            data: { action: 'getMySubmission', weekKey: currentWeekKey }
-          })
-          : await wx.cloud.database().collection(collectionName('submissions'))
-            .where({ user_id: userInfo.openid, week_key: currentWeekKey })
-            .limit(1)
-            .get();
-        if (this.data.isTestMode && (!res.result || !res.result.success)) throw new Error('SUBMISSION_READ_FAILED');
-        const song = this.data.isTestMode
-          ? (res.result && res.result.success ? res.result.data : null)
-          : res.data[0];
+        const res = await cloudCall({
+          name: 'getUserInfo',
+          data: { action: 'getMySubmission', weekKey: currentWeekKey }
+        });
+        if (!res || !res.result || !res.result.success) throw new Error('SUBMISSION_READ_FAILED');
+        const song = res.result.data;
 
         if (song) {
           if (token !== this._statusToken) return;
@@ -324,25 +318,15 @@ Page(theme.page(feedback.notifications({
   async loadSubmitCount() {
     try {
       const weekKey = this.getWeekKey();
-      if (this.data.isTestMode) {
-        const res = await cloudCall({
-          name: 'getUserInfo',
-          data: { action: 'getSubmitCount', weekKey }
-        });
-        if (!this._homeUnloaded && res.result && res.result.success) {
-          this.setData({ totalSubmissions: res.result.data });
-        }
-      } else {
-        const res = await wx.cloud.database()
-          .collection(collectionName('submission_counters'))
-          .doc(weekKey)
-          .get();
-        if (!this._homeUnloaded && res.data && res.data.count !== undefined) {
-          this.setData({ totalSubmissions: res.data.count });
-        }
+      const res = await cloudCall({
+        name: 'getUserInfo',
+        data: { action: 'getSubmitCount', weekKey }
+      });
+      if (!this._homeUnloaded && res && res.result && res.result.success) {
+        this.setData({ totalSubmissions: res.result.data });
       }
     } catch (err) {
-      // 文档不存在或查询失败，忽略（显示0）
+      // 查询失败，保留当前显示（0）
     }
   },
 

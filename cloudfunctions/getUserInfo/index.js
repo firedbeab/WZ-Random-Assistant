@@ -8,6 +8,49 @@ cloud.init({
 
 const db = cloud.database();
 
+const STUDENT_TPL_ID = 'evJj_6Kl8CNKTf5C_j2PtJ6FPmMTbBESvuZ35DfOiGA';
+const ADMIN_TPL_ID = 'G9y63KY2Q0mPOS-ML_PtxVu9wqE5xKqVnnNgEFtPC_8';
+const ERROR_DEDUP_MS = 60 * 1000;
+const ERROR_USER_LIMIT = 5;
+const recentClientErrors = new Map();
+const userErrorWindows = new Map();
+
+function sanitizeClientMessage(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/\bo[A-Za-z0-9_-]{20,}\b/g, '[id]')
+    .replace(/\b1[3-9]\d{9}\b/g, '[phone]')
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[email]')
+    .replace(/\?[^\s]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+function checkClientErrorRateLimit(key, userKey, now = Date.now()) {
+  if (recentClientErrors.size > 500) {
+    for (const [k, ts] of recentClientErrors.entries()) {
+      if (now - ts >= ERROR_DEDUP_MS) recentClientErrors.delete(k);
+    }
+  }
+  if (userErrorWindows.size > 500) {
+    for (const [k, win] of userErrorWindows.entries()) {
+      if (!win || now - win.start >= ERROR_DEDUP_MS) userErrorWindows.delete(k);
+    }
+  }
+  const lastAt = recentClientErrors.get(key) || 0;
+  if (now - lastAt < ERROR_DEDUP_MS) return true;
+  const win = userErrorWindows.get(userKey);
+  if (win && now - win.start < ERROR_DEDUP_MS) {
+    if (win.count >= ERROR_USER_LIMIT) return true;
+    win.count += 1;
+  } else {
+    userErrorWindows.set(userKey, { start: now, count: 1 });
+  }
+  recentClientErrors.set(key, now);
+  return false;
+}
+
 exports.main = async (event = {}, context) => {
   const { OPENID } = cloud.getWXContext();
   const scope = createDataScope(event);
@@ -16,6 +59,8 @@ exports.main = async (event = {}, context) => {
   const schedulesCollection = scope.collection('schedules');
   const submissionsCollection = scope.collection('submissions');
   const countersCollection = scope.collection('submission_counters');
+  const subscriptionsCollection = scope.collection('message_subscriptions');
+  const eventsCollection = scope.collection('system_events');
 
   if (!OPENID) return { success: false, code: 'UNAUTHENTICATED', message: '无法确认用户身份' };
 
@@ -79,6 +124,127 @@ exports.main = async (event = {}, context) => {
       return { success: true, data: count };
     }
 
+    if (event.action === 'getSubscriptionStatus') {
+      const subType = event.type;
+      if (!['student', 'admin'].includes(subType)) {
+        return { success: false, message: '订阅类型无效' };
+      }
+      if (scope.testMode) {
+        return { success: true, data: { subscribed: false } };
+      }
+      if (subType === 'student') {
+        const weekKey = typeof event.weekKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(event.weekKey)
+          ? event.weekKey
+          : '';
+        if (!weekKey) return { success: false, message: '周标识无效' };
+        const res = await db.collection(subscriptionsCollection)
+          .where({ openid: OPENID, template_id: STUDENT_TPL_ID, type: 'student', week_key: weekKey, consumed: false })
+          .limit(1)
+          .get();
+        return { success: true, data: { subscribed: res.data.length > 0 } };
+      }
+      const userRes = await db.collection(usersCollection).where({ openid: OPENID }).limit(1).get();
+      const role = userRes.data[0] && userRes.data[0].role;
+      if (!['admin', 'superadmin'].includes(role)) {
+        return { success: true, data: { subscribed: false } };
+      }
+      const res = await db.collection(subscriptionsCollection)
+        .where({ openid: OPENID, template_id: ADMIN_TPL_ID, type: 'admin', consumed: false })
+        .limit(1)
+        .get();
+      return { success: true, data: { subscribed: res.data.length > 0 } };
+    }
+
+    if (event.action === 'saveSubscription') {
+      const subType = event.type;
+      if (!['student', 'admin'].includes(subType)) {
+        return { success: false, message: '订阅类型无效' };
+      }
+      if (scope.testMode) {
+        return { success: true, data: { subscribed: true, simulated: true } };
+      }
+      if (subType === 'student') {
+        const weekKey = typeof event.weekKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(event.weekKey)
+          ? event.weekKey
+          : '';
+        if (!weekKey) return { success: false, message: '周标识无效' };
+        const existing = await db.collection(subscriptionsCollection)
+          .where({ openid: OPENID, template_id: STUDENT_TPL_ID, type: 'student', week_key: weekKey, consumed: false })
+          .limit(1)
+          .get();
+        if (existing.data.length === 0) {
+          await db.collection(subscriptionsCollection).add({
+            data: {
+              openid: OPENID,
+              template_id: STUDENT_TPL_ID,
+              type: 'student',
+              week_key: weekKey,
+              consumed: false,
+              created_at: db.serverDate()
+            }
+          });
+        }
+        return { success: true, data: { subscribed: true } };
+      }
+      const userRes = await db.collection(usersCollection).where({ openid: OPENID }).limit(1).get();
+      const role = userRes.data[0] && userRes.data[0].role;
+      if (!['admin', 'superadmin'].includes(role)) {
+        return { success: false, code: 'FORBIDDEN', message: '无权限操作' };
+      }
+      const existing = await db.collection(subscriptionsCollection)
+        .where({ openid: OPENID, template_id: ADMIN_TPL_ID, type: 'admin', consumed: false })
+        .limit(1)
+        .get();
+      if (existing.data.length === 0) {
+        await db.collection(subscriptionsCollection).add({
+          data: {
+            openid: OPENID,
+            template_id: ADMIN_TPL_ID,
+            type: 'admin',
+            consumed: false,
+            created_at: db.serverDate()
+          }
+        });
+      }
+      return { success: true, data: { subscribed: true } };
+    }
+
+    if (event.action === 'reportClientError') {
+      const page = typeof event.page === 'string' && /^[a-zA-Z0-9/_-]{1,64}$/.test(event.page)
+        ? event.page
+        : 'unknown';
+      const errorAction = typeof event.errorAction === 'string' && /^[a-zA-Z0-9._-]{1,48}$/.test(event.errorAction)
+        ? event.errorAction
+        : 'runtime';
+      const code = typeof event.code === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(event.code)
+        ? event.code.toUpperCase()
+        : 'CLIENT_ERROR';
+      const appVersion = typeof event.appVersion === 'string' && /^v?\d+\.\d+(?:\.\d+)?$/.test(event.appVersion)
+        ? event.appVersion
+        : '';
+      const reason = sanitizeClientMessage(event.message);
+      const userScopeKey = `${scope.prefix}${OPENID}`;
+      const dedupKey = `${userScopeKey}:${page}:${errorAction}:${code}`;
+      if (checkClientErrorRateLimit(dedupKey, userScopeKey)) {
+        return { success: true, throttled: true };
+      }
+      await db.collection(eventsCollection).add({
+        data: {
+          category: 'system_error',
+          severity: 'error',
+          source: 'client',
+          module: page,
+          action: `client.${errorAction}`,
+          error: code,
+          reason,
+          app_version: appVersion,
+          data_scope: scope.testMode ? 'test' : 'production',
+          created_at: db.serverDate()
+        }
+      });
+      return { success: true };
+    }
+
     // 用户资料与通道状态互不依赖，并行读取以降低首页等待时间。
     const [userResult, overrideRes] = await Promise.all([
       db.collection(usersCollection).where({ openid: OPENID }).limit(1).get(),
@@ -140,7 +306,8 @@ exports.main = async (event = {}, context) => {
       };
     }
   } catch (err) {
-    const action = ['getLatestSubmission', 'getPublishedSchedule', 'getMySubmission', 'getSubmitCount'].includes(event.action)
+    const action = ['getLatestSubmission', 'getPublishedSchedule', 'getMySubmission', 'getSubmitCount',
+      'getSubscriptionStatus', 'saveSubscription', 'reportClientError'].includes(event.action)
       ? event.action : 'getUserInfo';
     console.warn('[用户信息] 后端异常', { source: 'server', module: 'getUserInfo', action,
       data_scope: scope.testMode ? 'test' : 'production',

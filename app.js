@@ -1,6 +1,7 @@
 // app.js
 const { PROD_ENV_ID, runtimeInfo } = require('./utils/runtime');
 const theme = require('./utils/theme');
+const { reportClientError } = require('./utils/error-report');
 
 App({
   onLaunch() {
@@ -58,6 +59,14 @@ App({
   },
 
   onShow() { theme.refreshSystem(); },
+
+  onError(error) {
+    reportClientError({ action: 'app_error', code: 'APP_ON_ERROR', err: error });
+  },
+
+  onUnhandledRejection(res) {
+    reportClientError({ action: 'unhandled_rejection', code: 'UNHANDLED_REJECTION', err: res && res.reason });
+  },
 
   globalData: {
     systemInfo: null,

@@ -17,7 +17,7 @@ function fixture(options={}) {
   let page;
   const disk=new Map(),calls=[],writes=[],copies=[];
   const FixedDate=class extends Date { constructor(...args){super(...(args.length?args:['2026-10-26T02:00:00Z']));} };
-  const runtime={isTestMode:()=>!options.prod,storageKey:key=>`${options.prod?'prod':'test'}_${key}`,collectionName:key=>key,async cloudCall(request){calls.push(request);return options.request?options.request(request):{result:{success:true,data:options.schedule||null}};}};
+  const runtime={isTestMode:()=>!options.prod,storageKey:key=>`${options.prod?'prod':'test'}_${key}`,collectionName:key=>key,async cloudCall(request){calls.push(request);if(request&&request.data&&request.data.action==='saveSubscription'){writes.push({name:'message_subscriptions',data:{week_key:request.data.weekKey,type:request.data.type}});}return options.request?options.request(request):{result:{success:true,data:options.schedule||null}};}};
   const wx={
     getStorageSync:key=>disk.get(key),setStorageSync:(key,value)=>disk.set(key,value),removeStorageSync:key=>disk.delete(key),
     stopPullDownRefresh(){calls.push('stop-refresh');},showToast(){},setClipboardData(value){copies.push(value.data);},
@@ -78,10 +78,10 @@ test('快速切期不会被旧请求覆盖；同一期迟到响应不能回滚�
   assert.equal(f.page.data.playlistDays[0].songs[0].title,'新版本');
   assert.equal(f.disk.get('test_schedule_cache_2026-10-18').day1[0].song_name,'新版本');
 });
-test('生产读取仍筛选发布状态；通知周期不随历史标签，复制含完整备注',async()=>{
+test('生产读取经云函数收口；通知周期不随历史标签，复制含完整备注',async()=>{
   const f=fixture({prod:true,schedule:schedule('稻香')});f.page.data.activeTab=2;
   await f.page.loadWeekPlaylist(2,true);
-  const read=f.calls.find(call=>call.name==='schedules');assert.equal(read.query.status,'published');assert.equal(read.query.week_key,'2026-10-11');
+  const read=f.calls.find(call=>call.data&&call.data.action==='getPublishedSchedule');assert.ok(read);assert.equal(read.data.weekKey,'2026-10-11');
   await f.page.onEnableSub();assert.equal(f.writes.length,1);assert.equal(f.writes[0].data.week_key,'2026-11-01');
   await f.page.onEnableSub();assert.equal(f.writes.length,1);
   f.page.copyItem({currentTarget:{dataset:{name:'稻香',singer:'周杰伦',note:'现场版\n完整说明'}}});

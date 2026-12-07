@@ -2,7 +2,14 @@ const feedback = require('../../utils/admin-feedback');
 const conflict = require('../../utils/schedule-conflict');
 const theme = require('../../utils/theme');
 // pages/admin/admin.js
-const { cloudCall, collectionName, isTestMode, canSwitchTestMode, setTestMode, storageKey } = require('../../utils/runtime');
+const { cloudCall, isTestMode, canSwitchTestMode, setTestMode, storageKey } = require('../../utils/runtime');
+const { reportClientError } = require('../../utils/error-report');
+
+function reportAdminError(action, err) {
+  if (typeof reportClientError === 'function') {
+    reportClientError({ page: 'pages/admin/admin', action, err });
+  }
+}
 
 function isEnvSwitchSupported() {
   return typeof canSwitchTestMode === 'function' ? canSwitchTestMode() : false;
@@ -249,11 +256,14 @@ Page(theme.page(feedback.page({
       return;
     }
     try {
-      const db = wx.cloud.database();
-      const res = await db.collection(collectionName('message_subscriptions'))
-        .where({ openid: '{openid}', template_id: ADMIN_TPL_ID, type: 'admin', consumed: false })
-        .limit(1).get();
-      this.setData({ subscribed: res.data.length > 0 });
+      const res = await cloudCall({
+        name: 'getUserInfo',
+        data: { action: 'getSubscriptionStatus', type: 'admin' }
+      });
+      if (!feedback.isLive(this)) return;
+      if (res && res.result && res.result.success) {
+        this.setData({ subscribed: Boolean(res.result.data && res.result.data.subscribed) });
+      }
     } catch (e) {
       // 检查失败不影响主流程
     }
@@ -405,35 +415,16 @@ Page(theme.page(feedback.page({
     }
     this._subscribingNotification = true;
     try {
-      const db = wx.cloud.database();
       const res = await wx.requestSubscribeMessage({ tmplIds: [ADMIN_TPL_ID] });
       if (res[ADMIN_TPL_ID] === 'accept') {
-        const app = getApp();
-        let openid = app && app.globalData && app.globalData.userInfo && app.globalData.userInfo.openid;
-        if (!openid) {
-          const userRes = await cloudCall({ name: 'getUserInfo' });
-          if (userRes.result && userRes.result.success && userRes.result.data && userRes.result.data.openid) {
-            if (app && app.globalData) app.globalData.userInfo = userRes.result.data;
-            openid = userRes.result.data.openid;
-          }
+        const saveRes = await cloudCall({
+          name: 'getUserInfo',
+          data: { action: 'saveSubscription', type: 'admin' }
+        });
+        if (!saveRes || !saveRes.result || !saveRes.result.success) {
+          throw new Error((saveRes && saveRes.result && saveRes.result.message) || '保存订阅失败');
         }
-        if (!openid) throw new Error('无法确认管理员身份，请稍后重试');
-        // 再次检查避免重复创建
-        const existing = await db.collection(collectionName('message_subscriptions'))
-          .where({ openid: '{openid}', template_id: ADMIN_TPL_ID, type: 'admin', consumed: false })
-          .limit(1).get();
-        if (existing.data.length === 0) {
-          await db.collection(collectionName('message_subscriptions')).add({
-            data: {
-              openid,
-              template_id: ADMIN_TPL_ID,
-              type: 'admin',
-              consumed: false,
-              created_at: db.serverDate()
-            }
-          });
-        }
-        if (!this._adminUnloaded) {
+        if (!this._adminUnloaded && feedback.isLive(this)) {
           this.setData({ subscribed: true });
           toastLater(this, { title: '已开启通知', icon: 'success' });
         }
@@ -441,6 +432,7 @@ Page(theme.page(feedback.page({
     } catch (err) {
       console.warn('订阅失败:', err);
       const errMsg = String((err && err.errMsg) || '');
+      if (!/cancel/i.test(errMsg)) reportAdminError('saveSubscription', err);
       if (!this._adminUnloaded && !/cancel/i.test(errMsg)) {
         toastLater(this, { title: '开启通知失败，请稍后重试', icon: 'none' });
       }
