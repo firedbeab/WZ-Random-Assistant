@@ -85,7 +85,8 @@
 }
 
 .home-page { padding-bottom:var(--keyboard-page-space, 0px); }
-.share-link-trigger { margin: 0; padding: 10rpx 22rpx; min-height: 56rpx; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--accent-weak); color: var(--accent); font-size: var(--font-sm); font-weight: 550; line-height: 1.4; flex: none; }
+.request-card .section-title { font-size: 34rpx; }
+.share-link-trigger { margin: 0; padding: 8rpx 18rpx; min-height: 50rpx; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--accent-weak); color: var(--accent); font-size: 22rpx; font-weight: 550; line-height: 1.4; flex: none; }
 .share-link-trigger::after, .share-swap-btn::after, .share-target-tab::after, .share-chip::after, .share-btn-secondary::after, .share-btn-primary::after { border: none; }
 .share-trigger-pressed { opacity: .72; }
 .request-help-row { display: flex; justify-content: center; margin-top: 20rpx; }
@@ -93,9 +94,9 @@
 
 .share-drawer-mask { position: fixed; inset: 0; bottom: var(--keyboard-inset, 0px); z-index: 1000; display: flex; align-items: flex-end; justify-content: center; background: var(--mask); animation: share-mask-in 240ms ease both; }
 .share-drawer-backdrop { position: absolute; inset: 0; }
-.share-drawer { position: relative; display: flex; flex-direction: column; width: 100%; max-height: calc(var(--window-height, 667px) - var(--keyboard-inset, 0px) - var(--navigation-height, 64px) - 12px); box-sizing: border-box; padding: 44rpx 32rpx calc(24rpx + env(safe-area-inset-bottom)); border-radius: 36rpx 36rpx 0 0; background: var(--surface); color: var(--text-1); animation: share-drawer-in 280ms ease both; overflow: hidden; }
+.share-drawer { position: relative; display: flex; flex-direction: column; width: 100%; max-height: calc(var(--window-height, 667px) - var(--keyboard-inset, 0px) - var(--navigation-height, 64px) - 12px); box-sizing: border-box; padding: 44rpx 32rpx calc(24rpx + env(safe-area-inset-bottom)); border-radius: 36rpx 36rpx 0 0; background: var(--surface); color: var(--text-1); animation: share-drawer-in 280ms ease both; animation-fill-mode: none; overscroll-behavior: contain; overflow: hidden; }
 .share-drawer-mask.drawer-closing { animation: share-mask-out 300ms ease both; }
-.share-drawer-mask.drawer-closing .share-drawer { animation: share-drawer-out 300ms cubic-bezier(.4,0,.7,.3) both; pointer-events: none; }
+.share-drawer-mask.drawer-closing .share-drawer { animation: share-drawer-out 300ms cubic-bezier(.4,0,.7,.3) both; animation-fill-mode: both; pointer-events: none; }
 @keyframes share-mask-in { from { background-color: transparent; } to { background-color: var(--mask); } }
 @keyframes share-mask-out { from { background-color: var(--mask); } to { background-color: transparent; } }
 @keyframes share-drawer-in { from { opacity: 0; transform: translateY(24rpx); } to { opacity: 1; transform: translateY(0); } }
@@ -105,11 +106,11 @@
 .share-drawer-head { flex: none; margin-bottom: 20rpx; }
 .share-drawer-title { display: block; font-size: 36rpx; font-weight: 600; line-height: 1.45; color: var(--text-1); }
 .share-drawer-desc { display: block; margin-top: 8rpx; font-size: 24rpx; line-height: 1.7; color: var(--text-2); }
-.share-drawer-scroll { flex: 0 1 auto; min-height: 0; max-height: var(--sheet-scroll-height, 360px); scrollbar-width: none; }
+.share-drawer-scroll { flex: 0 1 auto; height: auto; min-height: 0; max-height: var(--sheet-scroll-height, 300px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .share-drawer-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .share-drawer-body { padding: 4rpx 4rpx 8rpx; }
 .share-paste-shell { margin-top: 0; }
-.share-paste-textarea { width: 100%; height: 220rpx; font-size: var(--font-md); line-height: 1.65; color: var(--text-1); caret-color: var(--accent); }
+.share-paste-textarea { width: 100%; height: 168rpx; font-size: var(--font-md); line-height: 1.65; color: var(--text-1); caret-color: var(--accent); }
 .share-result-banner { padding: 16rpx 20rpx; margin-bottom: 20rpx; border-radius: var(--radius-md); background: var(--accent-weak); color: var(--accent); font-size: 24rpx; line-height: 1.6; }
 .share-preview-group { margin-top: 8rpx; }
 .share-label-row { display: flex; align-items: center; justify-content: space-between; }

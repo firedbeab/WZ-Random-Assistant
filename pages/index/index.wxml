@@ -34,7 +34,7 @@
       <!-- 四个字段及其长度、提交接口和隐藏彩蛋规则均保留。 -->
       <view class="request-card" wx:if="{{canSubmit && !hasSubmitted && !schedulePublished}}">
         <view class="section-heading">
-          <text class="section-title">填写本周点歌</text>
+          <text class="section-title">填写点歌信息</text>
           <button class="share-link-trigger" bindtap="openShareDrawer" hover-class="share-trigger-pressed">识别分享链接</button>
         </view>
         <view class="field-group">
