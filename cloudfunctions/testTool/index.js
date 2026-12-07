@@ -355,7 +355,8 @@ exports.main = async (event) => {
       await removeAll(codesCollection, { week_key: weekKey });
 
       const codes = ['TEST01', 'TEST02', 'TEST03'];
-      const expireDate = '2026-12-31';
+      const expireTime = new Date(bjTime.getTime() + 14 * 24 * 60 * 60 * 1000);
+      const expireDate = expireTime.toISOString().split('T')[0];
       const tasks = codes.map(code =>
         db.collection(codesCollection).add({
           data: {

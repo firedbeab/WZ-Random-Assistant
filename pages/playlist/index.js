@@ -308,11 +308,20 @@ Page(theme.page(feedback.notifications({
     this.setData({ subscribing: true });
     try {
       const db = wx.cloud.database();
-      const openid = getApp().globalData.userInfo.openid;
       const weekKey = this.getWeekKey();
 
       const res = await wx.requestSubscribeMessage({ tmplIds: [STUDENT_TPL_ID] });
       if (res[STUDENT_TPL_ID] === 'accept') {
+        const app = getApp();
+        let openid = app && app.globalData && app.globalData.userInfo && app.globalData.userInfo.openid;
+        if (!openid) {
+          const userRes = await cloudCall({ name: 'getUserInfo' });
+          if (userRes.result && userRes.result.success && userRes.result.data && userRes.result.data.openid) {
+            if (app && app.globalData) app.globalData.userInfo = userRes.result.data;
+            openid = userRes.result.data.openid;
+          }
+        }
+        if (!openid) throw new Error('无法确认用户身份，请稍后重试');
         // 再次检查避免重复创建
         const existing = await db.collection(collectionName('message_subscriptions'))
           .where({ openid: '{openid}', template_id: STUDENT_TPL_ID, type: 'student', week_key: weekKey, consumed: false })
@@ -336,6 +345,10 @@ Page(theme.page(feedback.notifications({
       }
     } catch (err) {
       console.warn('订阅失败:', err);
+      const errMsg = String((err && err.errMsg) || '');
+      if (!this._playlistUnloaded && !/cancel/i.test(errMsg)) {
+        feedback.showToast(this, { title: '开启通知失败，请稍后重试', icon: 'none' });
+      }
     } finally {
       if (!this._playlistUnloaded) this.setData({ subscribing: false });
     }

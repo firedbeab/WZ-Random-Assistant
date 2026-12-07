@@ -59,11 +59,35 @@ function toScheduleItem(item) {
     special_note: item.special_note || '',
     is_repeat: item.is_repeat === true
   };
+  if (typeof item.source_week_key === 'string' && item.source_week_key) {
+    normalized.source_week_key = item.source_week_key;
+  }
   if (item.audit_state === 'pending_remove') {
     normalized.audit_state = 'pending_remove';
     normalized.removal_reason = item.removal_reason || '';
   }
   return normalized;
+}
+
+async function fetchAll(collection, where, maxRows = 500) {
+  const rows = [];
+  let offset = 0;
+  while (rows.length < maxRows) {
+    const batch = await db.collection(collection).where(where).skip(offset).limit(Math.min(100, maxRows - rows.length)).get();
+    rows.push(...batch.data);
+    if (batch.data.length < 100) break;
+    offset += batch.data.length;
+  }
+  return rows;
+}
+
+function shuffleCopy(list) {
+  const arr = list.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
 }
 
 function isValidDocId(value) {
@@ -400,14 +424,13 @@ exports.main = async (event, context) => {
       });
 
       // D. 替补优先使用本周 pending；不足时再从前两周 carryover 中选择。
+      // 候选集合在事务外完整分页预读（避免单事务并发触发 -501001 TransactionBusy，也避免 100 条截断），
+      // 选中后在事务内逐条 doc().get() 复核当前状态仍有效再写入。
       const priorWeekKeys = getPriorWeekKeys(schedule.week_key);
       const [currentCandidates, carryoverCandidates, currentWeekRecords] = await Promise.all([
-        tx.collection(submissionsCollection)
-          .where({ week_key: schedule.week_key, status: 'pending' }).limit(100).get(),
-        tx.collection(submissionsCollection)
-          .where({ week_key: _.in(priorWeekKeys), status: 'carryover' }).limit(100).get(),
-        tx.collection(submissionsCollection)
-          .where({ week_key: schedule.week_key }).limit(100).get()
+        fetchAll(submissionsCollection, { week_key: schedule.week_key, status: 'pending' }, 300),
+        fetchAll(submissionsCollection, { week_key: _.in(priorWeekKeys), status: 'carryover' }, 500),
+        fetchAll(submissionsCollection, { week_key: schedule.week_key }, 500)
       ]);
 
       // 构建当前排期已包含的项目集合
@@ -419,14 +442,14 @@ exports.main = async (event, context) => {
       });
 
       // 过滤掉已在排期中的候选项目
-      const currentUsers = new Set(currentWeekRecords.data.map(item => item.user_id).filter(Boolean));
+      const currentUsers = new Set(currentWeekRecords.map(item => item.user_id).filter(Boolean));
       const filterCandidates = list => list.filter(c =>
         !existingItems.has(getSongKey(c)) && !currentUsers.has(c.user_id)
       );
       // 本周候选本身当然属于 currentUsers，不应用“本周已有提交”过滤。
-      const validCurrent = currentCandidates.data.filter(c => !existingItems.has(getSongKey(c)));
-      const validCarryover = filterCandidates(carryoverCandidates.data);
-      const validCandidates = validCurrent.length > 0 ? validCurrent : validCarryover;
+      const validCurrent = shuffleCopy(currentCandidates.filter(c => !existingItems.has(getSongKey(c))));
+      const validCarryover = shuffleCopy(filterCandidates(carryoverCandidates));
+      const orderedCandidates = validCurrent.concat(validCarryover);
 
       let replacement = null;
       // 被移出排期的原提交不应继续保持 selected 状态。
@@ -436,15 +459,19 @@ exports.main = async (event, context) => {
         });
       }
 
-      if (validCandidates.length > 0) {
-        const randomIdx = crypto.randomInt(validCandidates.length);
-        replacement = validCandidates[randomIdx];
-
+      for (const candidate of orderedCandidates) {
+        const freshRes = await tx.collection(submissionsCollection).doc(candidate._id).get();
+        const fresh = freshRes && freshRes.data;
+        const stillEligible = fresh && (
+          (fresh.status === 'pending' && fresh.week_key === schedule.week_key) ||
+          (fresh.status === 'carryover' && priorWeekKeys.includes(fresh.week_key))
+        );
+        if (!stillEligible) continue;
+        replacement = fresh;
         // 更新替补项目状态为 selected
         await tx.collection(submissionsCollection).doc(replacement._id).update({
           data: { status: 'selected', picked_at: db.serverDate() }
         });
-
         // 加入排期
         schedule[dayKey].push({
           submission_id: replacement._id,
@@ -452,8 +479,10 @@ exports.main = async (event, context) => {
           song_key: getSongKey(replacement),
           singer: replacement.singer,
           special_note: replacement.special_note || '',
-          is_repeat: false
+          is_repeat: false,
+          source_week_key: replacement.week_key || ''
         });
+        break;
       }
 
       // E. 更新排期

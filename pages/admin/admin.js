@@ -349,17 +349,27 @@ Page(theme.page(feedback.page({
 
   // 按钮点击：开启通知（首次订阅，会弹窗）
   async onEnableNotification() {
+    if (this._subscribingNotification) return;
     if (this.data.isTestMode) {
       this.setData({ subscribed: true });
       toastLater(this, { title: '测试环境已模拟订阅', icon: 'none' });
       return;
     }
+    this._subscribingNotification = true;
     try {
       const db = wx.cloud.database();
-      const openid = getApp().globalData.userInfo.openid;
-
       const res = await wx.requestSubscribeMessage({ tmplIds: [ADMIN_TPL_ID] });
       if (res[ADMIN_TPL_ID] === 'accept') {
+        const app = getApp();
+        let openid = app && app.globalData && app.globalData.userInfo && app.globalData.userInfo.openid;
+        if (!openid) {
+          const userRes = await cloudCall({ name: 'getUserInfo' });
+          if (userRes.result && userRes.result.success && userRes.result.data && userRes.result.data.openid) {
+            if (app && app.globalData) app.globalData.userInfo = userRes.result.data;
+            openid = userRes.result.data.openid;
+          }
+        }
+        if (!openid) throw new Error('无法确认管理员身份，请稍后重试');
         // 再次检查避免重复创建
         const existing = await db.collection(collectionName('message_subscriptions'))
           .where({ openid: '{openid}', template_id: ADMIN_TPL_ID, type: 'admin', consumed: false })
@@ -375,11 +385,19 @@ Page(theme.page(feedback.page({
             }
           });
         }
-        this.setData({ subscribed: true });
-        toastLater(this, { title: '已开启通知', icon: 'success' });
+        if (!this._adminUnloaded) {
+          this.setData({ subscribed: true });
+          toastLater(this, { title: '已开启通知', icon: 'success' });
+        }
       }
     } catch (err) {
       console.warn('订阅失败:', err);
+      const errMsg = String((err && err.errMsg) || '');
+      if (!this._adminUnloaded && !/cancel/i.test(errMsg)) {
+        toastLater(this, { title: '开启通知失败，请稍后重试', icon: 'none' });
+      }
+    } finally {
+      this._subscribingNotification = false;
     }
   },
 

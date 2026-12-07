@@ -41,14 +41,20 @@ Page(theme.page(feedback.notifications({
     async checkUserStatus() {
       try {
         const res = await cloudCall({ name: 'getUserInfo' });
-        if (res.result.success) {
+        if (res && res.result && res.result.success && res.result.data) {
           const userInfo = res.result.data;
+          this._userStatusFailed = false;
           if (this._homeUnloaded) return;
           this.setData({ userInfo });
           getApp().globalData.userInfo = userInfo;
+          return true;
         }
+        this._userStatusFailed = true;
+        return false;
       } catch (err) {
+        this._userStatusFailed = true;
         console.warn('获取用户信息失败');
+        return false;
       }
     },
 
@@ -102,13 +108,22 @@ Page(theme.page(feedback.notifications({
     },
 
     // 每次进入页面实时判断：时间窗口 + 通道开关 + 是否已提交
-    async checkTimeAndSubmission() {
+    async checkTimeAndSubmission(options = {}) {
       if (this._homeUnloaded) return;
+      const bypassCache = Boolean(options && options.bypassCache);
       // 并发令牌：只采纳最后一次状态检查的结果，迟到的旧响应直接丢弃。
       const token = (this._statusToken = (this._statusToken || 0) + 1);
       let hasCachedSubmission = false;
       try {
         this.clearStatusMessage();
+
+        // 用户与通道状态尚未成功获取时，不按本地时间猜测开放状态，避免误露出点歌表单。
+        if (this._userStatusFailed || !this.data.userInfo || !this.data.userInfo.openid) {
+          if (token === this._statusToken) {
+            this.setData({ statusError: true, statusReady: true, canSubmit: false });
+          }
+          return;
+        }
 
         // 1. 计算北京时间
         const now = new Date();
@@ -175,7 +190,7 @@ Page(theme.page(feedback.notifications({
         if (token !== this._statusToken) return;
         this.setData({ schedulePublished: false, ...homePresentation.schedulePreview(null) });
 
-        // 4. 先查本地缓存（优先读缓存，避免重复查询数据库）
+        // 4. 先查本地缓存（优先读缓存，避免重复查询数据库；下拉刷新时先保留缓存再以云端结果校准）
         const cached = wx.getStorageSync(LAST_SUBMISSION_KEY);
         if (cached && cached.week_key === currentWeekKey && cached.song_name) {
           if (token !== this._statusToken) return;
@@ -184,14 +199,16 @@ Page(theme.page(feedback.notifications({
             hasSubmitted: true,
             ...homePresentation.submissionView(cached)
           });
-          // 新缓存包含明确的备注字段；旧缓存继续查本人投稿，补齐此前未保存的备注。
-          if (Object.prototype.hasOwnProperty.call(cached, 'special_note')) return;
+          // 新缓存包含明确的备注字段；旧缓存或下拉刷新继续查本人投稿，以云端为准校准。
+          if (!bypassCache && Object.prototype.hasOwnProperty.call(cached, 'special_note')) return;
         }
 
-        // 5. 缓存未命中，查数据库
+        // 5. 缓存未命中或下拉刷新，查数据库
         const app = getApp();
         const userInfo = app.globalData.userInfo;
-        if (!userInfo || !userInfo.openid) return;
+        if (!userInfo || !userInfo.openid) {
+          throw new Error('USER_STATUS_UNAVAILABLE');
+        }
 
         const res = this.data.isTestMode
           ? await cloudCall({
@@ -219,6 +236,7 @@ Page(theme.page(feedback.notifications({
           });
         } else {
           if (token !== this._statusToken) return;
+          wx.removeStorageSync(LAST_SUBMISSION_KEY);
           this.setData({ hasSubmitted: false, ...homePresentation.submissionView(null) });
         }
       } catch (e) {
@@ -269,12 +287,11 @@ Page(theme.page(feedback.notifications({
     },
 
     async onPullDownRefresh() {
-      // 下拉刷新：清除本地缓存，重新从云端同步所有状态
-      wx.removeStorageSync(LAST_SUBMISSION_KEY);
+      // 下拉刷新：不提前删本地缓存，联网校准成功后再更新或清除，避免弱网丢失本人已提交卡片。
       try {
         await this.checkUserStatus();
         await Promise.all([
-          this.checkTimeAndSubmission(),
+          this.checkTimeAndSubmission({ bypassCache: true }),
           this.loadSubmitCount()
         ]);
       } finally {

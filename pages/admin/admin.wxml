@@ -43,7 +43,7 @@
       </view>
       <view class="audit-bottom"><view class="bottom-copy"><text>{{scheduleConflict ? '需刷新核对' : batchMode ? '已选 '+batchSelectedCount+' 首' : activeSongCount+' 首 · 5 天'}}</text><text class="bottom-hint">{{scheduleConflict ? '当前数量不是最新状态' : batchMode ? '不补位，发布前可撤销' : pendingRemovalCount ? pendingRemovalCount+' 首待移除' : '核对后向用户发布'}}</text></view><view class="bottom-buttons"><button class="batch-entry" bindtap="openBatchRemoval" disabled="{{batchRemoving || publishing}}">{{batchMode ? '取消移除' : '批量移除'}}</button><button class="btn-remove-selected" wx:if="{{batchMode}}" bindtap="openBulkConfirm" disabled="{{!batchSelectedCount || batchRemoving}}">移除 {{batchSelectedCount}} 首</button><button class="btn-publish" wx:else bindtap="onPublish" disabled="{{publishing}}">发布歌单</button></view></view>
     </block>
-    <view class="state-message" wx:else><text>暂无待审核排期</text><text class="hint">请等待周日 20:00 自动抽取。</text></view>
+    <view class="state-message" wx:else><text>暂无待审核排期</text><text class="hint">请等待周日 20:00 自动抽取。</text><button class="text-button" bindtap="retryPlaylist">刷新</button></view>
   </view>
   <view class="tab-panel" wx:elif="{{currentTab === 'codes'}}">
     <view class="audit-tools"><text>发布后不可修改或删除</text><view class="code-actions"><button class="text-button accent" bindtap="onGenerateCode">自动生成</button><button class="text-button accent" bindtap="onAddCode">添加</button></view></view>

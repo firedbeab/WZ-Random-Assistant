@@ -177,6 +177,12 @@ exports.main = async (event = {}, context) => {
       const userRes = await db.collection(usersCollection).where({ openid: OPENID }).get();
 
       if (userRes.data.length > 0) {
+        const existingUser = userRes.data[0];
+        // 超管测试普通管理员通行码时禁止降级，始终保留 superadmin 身份。
+        if (existingUser.role === 'superadmin' && role !== 'superadmin') {
+          role = 'superadmin';
+          adminLabel = existingUser.admin_label || '超级管理员';
+        }
         // 用户已存在，更新角色和标签
         await db.collection(usersCollection).where({ openid: OPENID }).update({
           data: {

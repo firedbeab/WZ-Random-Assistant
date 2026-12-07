@@ -20,7 +20,7 @@ async function setLike(scheduleId,itemId){
  const desired=!item.liked,original={...item};s.pending.add(itemId);
  Object.assign(item,{liked:desired,count:item.count+(desired?1:-1)});emit(s);
  try{const value=await api('setLike',{scheduleId,itemId,liked:desired,version:original.version});Object.assign(item,value);s.at=Date.now();}
- catch(e){Object.assign(item,original);s.error=e.message;throw e;}
+ catch(e){Object.assign(item,original);throw e;}
  finally{s.pending.delete(itemId);emit(s);}
 }
 module.exports={api,subscribe,load,setLike};

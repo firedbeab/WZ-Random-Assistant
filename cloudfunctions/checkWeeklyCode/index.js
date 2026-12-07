@@ -80,21 +80,22 @@ function normalizeSongName(value) {
 // 新记录直接用 song_key 精确判重；同时扫描最多 250 条旧记录，兼容升级前
 // 没有 song_key 的数据。removed / rejected 不再占用同名限制。
 async function inspectWeekSubmissions(transaction, submissionsCollection, weekKey, songKey) {
-  const [exact, legacy, pendingRows] = await Promise.all([
-    transaction.collection(submissionsCollection)
-      .where({ week_key: weekKey, song_key: songKey })
-      .field({ _id: true, status: true })
-      .limit(20)
-      .get(),
-    transaction.collection(submissionsCollection)
-      .where({ week_key: weekKey })
-      .field({ song_name: true, song_key: true, status: true })
-      .limit(250)
-      .get(),
-    transaction.collection(submissionsCollection)
-      .where({ week_key: weekKey, status: 'pending' })
-      .field({ _id: true }).limit(250).get()
-  ]);
+  // CloudBase 单事务禁止并发操作，必须顺序执行，避免触发 -501001 TransactionBusy。
+  const exact = await transaction.collection(submissionsCollection)
+    .where({ week_key: weekKey, song_key: songKey })
+    .field({ _id: true, status: true })
+    .limit(20)
+    .get();
+  const legacy = await transaction.collection(submissionsCollection)
+    .where({ week_key: weekKey })
+    .field({ song_name: true, song_key: true, status: true })
+    .limit(250)
+    .get();
+  const pendingRows = await transaction.collection(submissionsCollection)
+    .where({ week_key: weekKey, status: 'pending' })
+    .field({ _id: true })
+    .limit(250)
+    .get();
 
   const isActive = item => !['removed', 'rejected'].includes(item.status);
   const exactDuplicate = exact.data.some(isActive);
@@ -119,15 +120,16 @@ exports.main = async (event, context) => {
   const countersCollection = scope.collection('submission_counters');
   const codesCollection = scope.collection('weekly_codes');
   const configsCollection = scope.collection('configs');
-  const { weeklyCode, title: rawTitle, remark: rawRemark, specialNote: rawSpecialNote } = event;
+  const { weeklyCode: rawWeeklyCode, title: rawTitle, remark: rawRemark, specialNote: rawSpecialNote } = event;
 
   // 云函数可被绕过前端直接调用，先校验类型，避免非字符串触发运行异常。
-  if (typeof weeklyCode !== 'string' ||
+  if (typeof rawWeeklyCode !== 'string' ||
       typeof rawTitle !== 'string' ||
       typeof rawRemark !== 'string' ||
       (rawSpecialNote !== undefined && typeof rawSpecialNote !== 'string')) {
     return { success: false, message: '参数格式错误' };
   }
+  const weeklyCode = rawWeeklyCode.trim();
 
   // 输入过滤：去除尖括号
   const sanitize = (str) => {
