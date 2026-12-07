@@ -257,6 +257,136 @@ Page(theme.page(feedback.notifications({
       }
     },
 
+    // 首页单次聚合加载：1 次云函数调用同时获取用户身份、通道开关、已发布排期、本人投稿与本周提交计数。
+    async loadHomeSnapshot(options = {}) {
+      if (this._homeUnloaded) return;
+      const bypassCache = Boolean(options && options.bypassCache);
+      const token = (this._statusToken = (this._statusToken || 0) + 1);
+      let hasCachedSubmission = false;
+      const currentWeekKey = this.getWeekKey();
+      const latestScheduleWeekKey = this.getLatestScheduleWeekKey();
+
+      try {
+        this.clearStatusMessage();
+
+        const cached = wx.getStorageSync(lastSubmissionKey());
+        if (cached && cached.week_key === currentWeekKey && cached.song_name) {
+          hasCachedSubmission = true;
+          if (!bypassCache) {
+            this.setData({
+              hasSubmitted: true,
+              ...homePresentation.submissionView(cached)
+            });
+          }
+        }
+
+        let res = await cloudCall({
+          name: 'getUserInfo',
+          data: { action: 'getHomeSnapshot', weekKey: currentWeekKey, latestScheduleWeekKey }
+        });
+        if (res && res.result && res.result.code === 'TEST_ACCESS_DENIED' && typeof setTestMode === 'function') {
+          setTestMode(false);
+          if (!this._homeUnloaded) this.setData({ isTestMode: false });
+          res = await cloudCall({
+            name: 'getUserInfo',
+            data: { action: 'getHomeSnapshot', weekKey: currentWeekKey, latestScheduleWeekKey }
+          });
+        }
+        if (this._homeUnloaded || token !== this._statusToken) return;
+
+        const snap = res && res.result && res.result.success ? res.result.data : null;
+        const userInfo = snap && snap.userInfo;
+        if (!snap || !userInfo || !userInfo.openid) {
+          this._userStatusFailed = true;
+          this.setData({ statusError: !hasCachedSubmission, statusReady: true, canSubmit: false });
+          return;
+        }
+
+        this._userStatusFailed = false;
+        getApp().globalData.userInfo = userInfo;
+
+        const bjTime = new Date(Date.now() + 8 * 60 * 60 * 1000);
+        let channelOpen = homePresentation.isRegularOpen(bjTime);
+        if (userInfo.channelForceClose) channelOpen = false;
+        else if (!channelOpen && userInfo.channelForceOpen) channelOpen = true;
+
+        const patch = {
+          userInfo,
+          canSubmit: channelOpen,
+          statusError: false,
+          beforeOpening: bjTime.getUTCDay() === 5 && bjTime.getUTCHours() < 20,
+          channelForceClosed: !!userInfo.channelForceClose,
+          nextOpenText: homePresentation.nextOpenText(bjTime, !!userInfo.channelForceClose),
+          hoursLeftText: channelOpen ? homePresentation.hoursLeftText(bjTime) : ''
+        };
+        if (Number.isInteger(snap.submitCount) && snap.submitCount >= 0) {
+          patch.totalSubmissions = snap.submitCount;
+        }
+
+        if (snap.scheduleLoadFailed) {
+          Object.assign(patch, {
+            scheduleLoadFailed: true,
+            schedulePublished: false,
+            ...homePresentation.schedulePreview(null)
+          });
+        } else if (snap.publishedSchedule) {
+          wx.removeStorageSync(lastSubmissionKey());
+          Object.assign(patch, {
+            scheduleLoadFailed: false,
+            hasSubmitted: false,
+            ...homePresentation.submissionView(null),
+            schedulePublished: true,
+            ...homePresentation.schedulePreview(snap.publishedSchedule)
+          });
+          this.setData(patch);
+          return;
+        } else {
+          Object.assign(patch, {
+            scheduleLoadFailed: false,
+            schedulePublished: false,
+            ...homePresentation.schedulePreview(null)
+          });
+        }
+
+        if (!snap.submissionLoadFailed) {
+          const song = snap.mySubmission;
+          if (song) {
+            Object.assign(patch, {
+              hasSubmitted: true,
+              ...homePresentation.submissionView(song)
+            });
+            wx.setStorageSync(lastSubmissionKey(), {
+              week_key: currentWeekKey,
+              song_name: song.song_name,
+              remark: song.singer || song.remark || '',
+              special_note: song.special_note || ''
+            });
+          } else {
+            wx.removeStorageSync(lastSubmissionKey());
+            Object.assign(patch, {
+              hasSubmitted: false,
+              ...homePresentation.submissionView(null)
+            });
+          }
+        } else {
+          patch.statusError = !hasCachedSubmission;
+        }
+
+        this.setData(patch);
+      } catch (err) {
+        console.warn('首页聚合状态检查失败');
+        reportIndexError('loadHomeSnapshot', err);
+        if (!this._homeUnloaded && token === this._statusToken) {
+          this._userStatusFailed = !this.data.userInfo;
+          this.setData({ statusError: !hasCachedSubmission });
+        }
+      } finally {
+        if (!this._homeUnloaded && token === this._statusToken) {
+          this.setData({ statusReady: true });
+        }
+      }
+    },
+
     async onLoad() {
       this._homeUnloaded = false;
       this._diceTapTarget = unlockTapCount(this.data.isTestMode);
@@ -265,11 +395,7 @@ Page(theme.page(feedback.notifications({
       this._diceUnlocking = false;
       eggPhotos.warm();
       this._loading = true;
-      await this.checkUserStatus(); // 先等用户信息加载完成（含通道状态）
-      await Promise.all([
-        this.checkTimeAndSubmission(), // 再检查已提交状态（依赖 userInfo）
-        this.loadSubmitCount() // 加载本周提交总次数
-      ]);
+      await this.loadHomeSnapshot();
       this._loading = false;
     },
 
@@ -280,11 +406,7 @@ Page(theme.page(feedback.notifications({
         this._diceTapTarget = unlockTapCount(currentMode);
       }
       if (this._loading) return; // onLoad 未完成时跳过，避免并发冲突
-      await this.checkUserStatus(); // 重新拉取（含最新通道状态）
-      await Promise.all([
-        this.checkTimeAndSubmission(),
-        this.loadSubmitCount()
-      ]);
+      await this.loadHomeSnapshot();
     },
 
     onHide() {
@@ -304,11 +426,7 @@ Page(theme.page(feedback.notifications({
     async onPullDownRefresh() {
       // 下拉刷新：不提前删本地缓存，联网校准成功后再更新或清除，避免弱网丢失本人已提交卡片。
       try {
-        await this.checkUserStatus();
-        await Promise.all([
-          this.checkTimeAndSubmission({ bypassCache: true }),
-          this.loadSubmitCount()
-        ]);
+        await this.loadHomeSnapshot({ bypassCache: true });
       } finally {
         wx.stopPullDownRefresh();
       }

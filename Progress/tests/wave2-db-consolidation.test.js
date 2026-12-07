@@ -14,9 +14,20 @@ function loadGetUserInfo(options = {}) {
     openid: options.openid || 'user-openid-1',
     roles: new Map(Object.entries(options.roles || {})),
     subscriptions: options.subscriptions ? options.subscriptions.slice() : [],
+    schedules: options.schedules ? options.schedules.slice() : [],
+    submissions: options.submissions ? options.submissions.slice() : [],
+    counters: new Map(Object.entries(options.counters || {})),
+    channelOverride: options.channelOverride || null,
+    failSchedules: Boolean(options.failSchedules),
+    failSubmissions: Boolean(options.failSubmissions),
     events: []
   };
+  const matches = (row, q) => Object.entries(q || {}).every(([k, v]) => {
+    if (v && Array.isArray(v.__in)) return v.__in.includes(row[k]);
+    return row[k] === v;
+  });
   const db = {
+    command: { in: values => ({ __in: values }) },
     serverDate: () => ({ __serverDate: true }),
     collection(name) {
       let query = {};
@@ -25,16 +36,36 @@ function loadGetUserInfo(options = {}) {
         limit() { return chain; },
         orderBy() { return chain; },
         field() { return chain; },
-        doc(id) { return { async get() { return { data: {} }; } }; },
+        doc(id) {
+          return {
+            async get() {
+              if (name.endsWith('configs') && id === 'channel_override') {
+                if (!state.channelOverride) throw new Error('DOCUMENT_NOT_EXIST');
+                return { data: state.channelOverride };
+              }
+              return { data: {} };
+            }
+          };
+        },
         async get() {
           if (name.endsWith('users')) {
             const role = state.roles.get(query.openid);
             return { data: role ? [{ _id: 'u1', openid: query.openid, role }] : [] };
           }
           if (name.endsWith('message_subscriptions')) {
-            return {
-              data: state.subscriptions.filter(row => Object.entries(query).every(([k, v]) => row[k] === v))
-            };
+            return { data: state.subscriptions.filter(row => matches(row, query)) };
+          }
+          if (name.endsWith('schedules')) {
+            if (state.failSchedules) throw new Error('schedule query failed');
+            return { data: state.schedules.filter(row => matches(row, query)) };
+          }
+          if (name.endsWith('submissions')) {
+            if (state.failSubmissions) throw new Error('submission query failed');
+            return { data: state.submissions.filter(row => matches(row, query)) };
+          }
+          if (name.endsWith('submission_counters')) {
+            const c = state.counters.get(query._id);
+            return { data: c === undefined ? [] : [{ _id: query._id, count: c }] };
           }
           return { data: [] };
         },
@@ -212,4 +243,112 @@ test('utils/error-report.js：本地脱敏、60秒去重及单次会话上限保
     else delete require.cache[runtimePath];
     delete require.cache[require.resolve('../../utils/error-report')];
   }
+});
+
+test('getUserInfo.getHomeSnapshot：5 路只读并发一次返回完整首页快照且子查询失败隔离', async () => {
+  const f = loadGetUserInfo({
+    openid: 'stu-home',
+    roles: { 'stu-home': 'user' },
+    channelOverride: { forceOpen: true, forceClose: false },
+    schedules: [{ _id: 's1', week_key: '2026-12-13', status: 'published', day1: [{ song_name: '稻香' }] }],
+    submissions: [{ user_id: 'stu-home', week_key: '2026-12-13', song_name: '晴天', singer: '周杰伦' }],
+    counters: { '2026-12-13': 42 }
+  });
+  const snap = await f.main({
+    action: 'getHomeSnapshot',
+    weekKey: '2026-12-13',
+    latestScheduleWeekKey: '2026-12-06'
+  });
+  assert.equal(snap.success, true);
+  assert.equal(snap.data.userInfo.openid, 'stu-home');
+  assert.equal(snap.data.userInfo.channelForceOpen, true);
+  assert.equal(snap.data.publishedSchedule._id, 's1');
+  assert.equal(snap.data.mySubmission.song_name, '晴天');
+  assert.equal(snap.data.submitCount, 42);
+  assert.equal(snap.data.scheduleLoadFailed, false);
+  assert.equal(snap.data.submissionLoadFailed, false);
+
+  // 子查询失败时各自降级标记，不导致整个快照崩溃
+  const partialFail = loadGetUserInfo({
+    openid: 'stu-home',
+    failSchedules: true,
+    failSubmissions: true
+  });
+  const res2 = await partialFail.main({
+    action: 'getHomeSnapshot',
+    weekKey: '2026-12-13',
+    latestScheduleWeekKey: '2026-12-06'
+  });
+  assert.equal(res2.success, true);
+  assert.equal(res2.data.scheduleLoadFailed, true);
+  assert.equal(res2.data.submissionLoadFailed, true);
+  assert.equal(res2.data.userInfo.openid, 'stu-home');
+});
+
+test('首页 onLoad / onShow / onPullDownRefresh 仅发起 1 次 getHomeSnapshot 调用', async () => {
+  let definition;
+  const calls = [];
+  const disk = new Map();
+  const presentation = require('../../utils/home-presentation');
+  const wx = {
+    getStorageSync: k => disk.get(k),
+    setStorageSync: (k, v) => disk.set(k, v),
+    removeStorageSync: k => disk.delete(k),
+    stopPullDownRefresh() {}
+  };
+  const runtime = {
+    isTestMode: () => false,
+    storageKey: k => `prod_${k}`,
+    async cloudCall(req) {
+      calls.push(req);
+      return {
+        result: {
+          success: true,
+          data: {
+            userInfo: { openid: 'u1', role: 'user', channelForceOpen: true, channelForceClose: false },
+            publishedSchedule: null,
+            scheduleLoadFailed: false,
+            mySubmission: { song_name: '花海', singer: '周杰伦', special_note: '' },
+            submissionLoadFailed: false,
+            submitCount: 18
+          }
+        }
+      };
+    }
+  };
+  vm.runInNewContext(read('pages/index/index.js'), {
+    Page: v => { definition = v; },
+    Date, wx, console,
+    getApp: () => ({ globalData: { userInfo: null } }),
+    setTimeout: () => 1, clearTimeout() {},
+    require: name => {
+      if (name.endsWith('/admin-feedback')) return require('../../utils/admin-feedback');
+      if (name.endsWith('/theme')) return require('../../utils/theme');
+      if (name.endsWith('/runtime')) return runtime;
+      if (name.endsWith('/home-presentation')) return presentation;
+      if (name.endsWith('/error-report')) return { reportClientError() {} };
+      if (name.endsWith('/dice-easter-egg')) return { unlockTapCount: () => 5 };
+      if (name.endsWith('/easter-egg-photos')) return { warm() {} };
+      return {};
+    }
+  });
+  const page = Object.assign({}, definition, {
+    data: structuredClone(definition.data),
+    setData(patch) { Object.assign(this.data, patch); },
+    cancelDiceShake() {}
+  });
+  await page.onLoad();
+  assert.equal(calls.length, 1, '首页冷启动应只发出 1 次 cloudCall');
+  assert.equal(calls[0].data.action, 'getHomeSnapshot');
+  assert.equal(page.data.hasSubmitted, true);
+  assert.equal(page.data.submittedTitle, '花海');
+  assert.equal(page.data.totalSubmissions, 18);
+
+  calls.length = 0;
+  await page.onShow();
+  assert.equal(calls.length, 1, '切回首页应只发出 1 次 cloudCall');
+
+  calls.length = 0;
+  await page.onPullDownRefresh();
+  assert.equal(calls.length, 1, '下拉刷新应只发出 1 次 cloudCall');
 });

@@ -7,6 +7,7 @@ cloud.init({
 });
 
 const db = cloud.database();
+const _ = db.command;
 
 const STUDENT_TPL_ID = 'evJj_6Kl8CNKTf5C_j2PtJ6FPmMTbBESvuZ35DfOiGA';
 const ADMIN_TPL_ID = 'G9y63KY2Q0mPOS-ML_PtxVu9wqE5xKqVnnNgEFtPC_8';
@@ -14,6 +15,61 @@ const ERROR_DEDUP_MS = 60 * 1000;
 const ERROR_USER_LIMIT = 5;
 const recentClientErrors = new Map();
 const userErrorWindows = new Map();
+
+function getWeekKeyBj(bjTime) {
+  const day = bjTime.getUTCDay();
+  const diff = (7 - day) % 7;
+  const sun = new Date(bjTime.getTime());
+  sun.setUTCDate(bjTime.getUTCDate() + diff);
+  return sun.toISOString().split('T')[0];
+}
+
+function getLatestScheduleWeekKeyBj(bjTime) {
+  const day = bjTime.getUTCDay();
+  const sun = new Date(bjTime.getTime());
+  sun.setUTCDate(bjTime.getUTCDate() + (day === 0 ? 0 : -day));
+  return sun.toISOString().split('T')[0];
+}
+
+function isRegularOpenBj(bjTime) {
+  const day = bjTime.getUTCDay();
+  const hour = bjTime.getUTCHours();
+  return (day === 5 && hour >= 20) || day === 6 || (day === 0 && hour < 20);
+}
+
+async function resolveUserRecord(usersCollection, openid, scope, testSuperadmin) {
+  const userResult = await db.collection(usersCollection).where({ openid }).limit(1).get();
+  if (userResult.data.length > 0) {
+    const userData = userResult.data[0];
+    if (scope.testMode && testSuperadmin && userData.role !== 'superadmin') {
+      await db.collection(usersCollection).doc(userData._id).update({
+        data: { role: 'superadmin', synced_from_production_at: db.serverDate() }
+      });
+      userData.role = 'superadmin';
+    }
+    return { userData, isNew: false };
+  }
+  const newUser = {
+    openid,
+    role: testSuperadmin ? 'superadmin' : 'user',
+    points: 0,
+    data_scope: scope.testMode ? 'test' : 'production',
+    created_at: db.serverDate()
+  };
+  try {
+    const addRes = await db.collection(usersCollection).add({ data: newUser });
+    newUser._id = addRes._id;
+    return { userData: newUser, isNew: true };
+  } catch (addErr) {
+    if (addErr.errCode === -502001 || addErr.message?.includes('duplicate')) {
+      const retry = await db.collection(usersCollection).where({ openid }).limit(1).get();
+      if (retry.data.length > 0) {
+        return { userData: retry.data[0], isNew: false };
+      }
+    }
+    throw addErr;
+  }
+}
 
 function sanitizeClientMessage(value) {
   if (typeof value !== 'string') return '';
@@ -245,69 +301,76 @@ exports.main = async (event = {}, context) => {
       return { success: true };
     }
 
+    if (event.action === 'getHomeSnapshot') {
+      const bjTime = new Date(Date.now() + 8 * 60 * 60 * 1000);
+      const validWeek = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+      const currentWeekKey = validWeek(event.weekKey) ? event.weekKey : getWeekKeyBj(bjTime);
+      const latestWeekKey = validWeek(event.latestScheduleWeekKey)
+        ? event.latestScheduleWeekKey
+        : getLatestScheduleWeekKeyBj(bjTime);
+      const scheduleKeys = currentWeekKey === latestWeekKey ? [currentWeekKey] : [currentWeekKey, latestWeekKey];
+      const scheduleWhere = scheduleKeys.length === 1
+        ? { week_key: scheduleKeys[0], status: 'published' }
+        : { week_key: _.in(scheduleKeys), status: 'published' };
+
+      // 五路纯只读查询（无事务、无锁）内网并行，将首页网络往返压减为 1 次。
+      const [userRes, overrideRes, scheduleRes, mySubmissionRes, counterRes] = await Promise.all([
+        resolveUserRecord(usersCollection, OPENID, scope, testSuperadmin),
+        db.collection(configsCollection).doc('channel_override').get().catch(() => null),
+        db.collection(schedulesCollection).where(scheduleWhere).limit(2).get()
+          .then(res => ({ ok: true, rows: res.data || [] }))
+          .catch(() => ({ ok: false, rows: [] })),
+        db.collection(submissionsCollection).where({ user_id: OPENID, week_key: currentWeekKey }).limit(1).get()
+          .then(res => ({ ok: true, row: (res.data && res.data[0]) || null }))
+          .catch(() => ({ ok: false, row: null })),
+        db.collection(countersCollection).where({ _id: currentWeekKey }).limit(1).get()
+          .then(res => {
+            const count = res.data.length ? res.data[0].count : 0;
+            return Number.isInteger(count) && count >= 0 ? count : null;
+          })
+          .catch(() => null)
+      ]);
+
+      const channelForceOpen = !!(overrideRes && overrideRes.data && overrideRes.data.forceOpen === true);
+      const channelForceClose = !!(overrideRes && overrideRes.data && overrideRes.data.forceClose === true);
+      const userData = Object.assign({}, userRes.userData, { channelForceOpen, channelForceClose });
+      const channelOpen = !channelForceClose && (isRegularOpenBj(bjTime) || channelForceOpen);
+      const targetScheduleKey = channelOpen ? currentWeekKey : latestWeekKey;
+      const publishedSchedule = scheduleRes.ok
+        ? (scheduleRes.rows.find(item => item.week_key === targetScheduleKey) || null)
+        : null;
+
+      return {
+        success: true,
+        data: {
+          userInfo: userData,
+          publishedSchedule,
+          scheduleLoadFailed: !scheduleRes.ok,
+          mySubmission: mySubmissionRes.ok ? mySubmissionRes.row : null,
+          submissionLoadFailed: !mySubmissionRes.ok,
+          submitCount: counterRes
+        }
+      };
+    }
+
     // 用户资料与通道状态互不依赖，并行读取以降低首页等待时间。
-    const [userResult, overrideRes] = await Promise.all([
-      db.collection(usersCollection).where({ openid: OPENID }).limit(1).get(),
+    const [userRes, overrideRes] = await Promise.all([
+      resolveUserRecord(usersCollection, OPENID, scope, testSuperadmin),
       db.collection(configsCollection).doc('channel_override').get().catch(() => null)
     ]);
 
     // configs 集合或 channel_override 文档不存在 → 通道未强制
-    const channelForceOpen = !!(overrideRes && overrideRes.data.forceOpen === true);
-    const channelForceClose = !!(overrideRes && overrideRes.data.forceClose === true);
-
-    if (userResult.data.length > 0) {
-      const userData = userResult.data[0];
-      if (scope.testMode && testSuperadmin && userData.role !== 'superadmin') {
-        await db.collection(usersCollection).doc(userData._id).update({
-          data: { role: 'superadmin', synced_from_production_at: db.serverDate() }
-        });
-        userData.role = 'superadmin';
-      }
-      userData.channelForceOpen = channelForceOpen;
-      userData.channelForceClose = channelForceClose;
-      return {
-        success: true,
-        data: userData,
-        message: '获取成功'
-      };
-    } else {
-      const newUser = {
-        openid: OPENID,
-        role: testSuperadmin ? 'superadmin' : 'user',
-        points: 0,
-        data_scope: scope.testMode ? 'test' : 'production',
-        created_at: db.serverDate()
-      };
-
-      try {
-        const addRes = await db.collection(usersCollection).add({ data: newUser });
-        newUser._id = addRes._id;
-      } catch (addErr) {
-        // 并发场景：另一个请求已创建同一用户，重新查询
-        if (addErr.errCode === -502001 || addErr.message?.includes('duplicate')) {
-          const retry = await db.collection(usersCollection)
-            .where({ openid: OPENID })
-            .limit(1)
-            .get();
-          if (retry.data.length > 0) {
-            const retryData = retry.data[0];
-            retryData.channelForceOpen = channelForceOpen;
-            retryData.channelForceClose = channelForceClose;
-            return { success: true, data: retryData, message: '获取成功' };
-          }
-        }
-        throw addErr;
-      }
-
-      return {
-        success: true,
-        data: { ...newUser, channelForceOpen, channelForceClose },
-        message: '新用户创建成功'
-      };
-    }
+    const channelForceOpen = !!(overrideRes && overrideRes.data && overrideRes.data.forceOpen === true);
+    const channelForceClose = !!(overrideRes && overrideRes.data && overrideRes.data.forceClose === true);
+    const userData = Object.assign({}, userRes.userData, { channelForceOpen, channelForceClose });
+    return {
+      success: true,
+      data: userData,
+      message: userRes.isNew ? '新用户创建成功' : '获取成功'
+    };
   } catch (err) {
     const action = ['getLatestSubmission', 'getPublishedSchedule', 'getMySubmission', 'getSubmitCount',
-      'getSubscriptionStatus', 'saveSubscription', 'reportClientError'].includes(event.action)
+      'getSubscriptionStatus', 'saveSubscription', 'reportClientError', 'getHomeSnapshot'].includes(event.action)
       ? event.action : 'getUserInfo';
     console.warn('[用户信息] 后端异常', { source: 'server', module: 'getUserInfo', action,
       data_scope: scope.testMode ? 'test' : 'production',
