@@ -3,9 +3,9 @@
 .notify-button { position: relative; display: flex; align-items: center; justify-content: center; flex: none; width: 88rpx; height: 88rpx; min-height: 88rpx; margin: 0 -12rpx 0 0; padding: 0; line-height: 1; box-sizing: border-box; border-radius: 50%; background: transparent; color: var(--text-1); }
 .notify-button image { width: 40rpx; height: 40rpx; }.notify-button[disabled] { opacity: 1; background: transparent; }
 .tab-bar { display: flex; position: relative; margin: 0 0 14rpx; }
-.tab-item { flex: 1; min-width: 0; text-align: center; padding: 20rpx 0; min-height: 88rpx; box-sizing: border-box; font-size: 30rpx; color: var(--text-2); transition: color 280ms ease; }
+.tab-item { flex: 1; min-width: 0; text-align: center; padding: 20rpx 0; min-height: 88rpx; box-sizing: border-box; font-size: 30rpx; color: var(--text-2); transition: color 300ms ease; }
 .tab-item.active { color: var(--accent); font-weight: 600; }
-.tab-indicator { position: absolute; bottom: 2rpx; height: 4rpx; transition: left 280ms ease, width 280ms ease; pointer-events: none; }.indicator-line { width: 56rpx; height: 4rpx; margin: 0 auto; border-radius: 4rpx; background: var(--accent); }
+.tab-indicator { position: absolute; bottom: 2rpx; height: 4rpx; transition: left 300ms ease, width 300ms ease; pointer-events: none; }.indicator-line { width: 56rpx; height: 4rpx; margin: 0 auto; border-radius: 4rpx; background: var(--accent); }
 .audit-tools { display: flex; justify-content: space-between; align-items: center; min-height: 88rpx; color: var(--text-3); font-size: 24rpx; margin-bottom: 6rpx; }
 .audit-tools .text-button { padding-left: 8rpx; }.code-actions { display: flex; }
 .notice-expand { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 280ms ease, opacity 240ms ease; }
@@ -171,7 +171,8 @@
 .modal.drawer-closing { animation: admin-mask-out 300ms ease both; pointer-events: none; }.drawer-closing .modal-content { animation: admin-drawer-out 300ms cubic-bezier(.4,0,.7,.3) both; }
 .modal-title { display: block; font-size: 36rpx; font-weight: 600; margin-bottom: 12rpx; }.modal-song { display: block; color: var(--text-2); font-size: 28rpx; line-height: 1.7; margin-bottom: 24rpx; overflow-wrap: anywhere; }
 .reason-options { display: flex; flex-wrap: wrap; gap: 12rpx; margin-bottom: 20rpx; }.reason-tag { padding: 20rpx 24rpx; border-radius: var(--radius-md); background: var(--surface-2); font-size: 26rpx; }.reason-tag.active { color: var(--accent); background: var(--accent-weak); }
-.reason-input,.code-modal-input,.note-modal-input { width: 100%; box-sizing: border-box; padding: 20rpx 22rpx; min-height: 88rpx; border: 1rpx solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); font-size: 28rpx; color: var(--text-1); margin-bottom: 24rpx; }
+.reason-input,.code-modal-input,.note-modal-input { width: 100%; box-sizing: border-box; padding: 20rpx 22rpx; min-height: 88rpx; border: 1rpx solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); font-size: 28rpx; color: var(--text-1); margin-bottom: 24rpx; transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.reason-input.is-focused,.code-modal-input.is-focused,.note-modal-input.is-focused { border-color: transparent; background: var(--input-focused); box-shadow: var(--focus-ring); }
 .note-modal-input { min-height: 160rpx; line-height: 1.7; }.code-modal-input { height: 96rpx; }.form-placeholder { color: var(--placeholder); }
 .modal-actions { display: flex; gap: 16rpx; margin-top: 24rpx; }.modal-actions button { flex: 1; margin: 0; padding: 0 12rpx; min-height: 88rpx; line-height: 88rpx; border-radius: var(--radius-md); font-size: 28rpx; }
 .btn-cancel { background: var(--surface-2); color: var(--text-2); }.btn-confirm { background: var(--accent); color: var(--on-accent); }.btn-delete-note { background: var(--danger-weak); color: var(--danger); }

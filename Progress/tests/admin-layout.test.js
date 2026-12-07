@@ -25,6 +25,7 @@ function page(file) {
       if (name.includes('theme')) return { page: value => value, getNativeColors: () => ({ accent: '#287e56', danger: '#a00' }) };
       if (name.includes('easter-egg-photos')) return { DEFAULT_TOP: '默认上方', DEFAULT_BOTTOM: '默认下方' };
       if (name.includes('error-report')) return { reportClientError() {} };
+      if (name.includes('tab-swipe')) return require('../../utils/tab-swipe');
       if (name.includes('runtime')) return { isTestMode: () => api.testMode, collectionName: name => name, storageKey: name => name,
         cloudCall: async request => { calls.push(request); return { result: api.handler ? await api.handler(request) : api.response }; } };
       throw new Error(name);

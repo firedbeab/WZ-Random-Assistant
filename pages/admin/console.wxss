@@ -7,9 +7,9 @@ page { background: var(--bg); color: var(--text-1); }
 .loading,.empty { padding: 80rpx 0; text-align: center; color: var(--text-3); font-size: 26rpx; }
 .toolbar,.bulk-bar,.detail-head { display: flex; align-items: stretch; gap: 12rpx; flex-wrap: wrap; margin-bottom: 18rpx; }
 .bulk-bar,.detail-head { justify-content: space-between; padding: 0 6rpx; color: var(--text-2); font-size: 24rpx; }
-.field,.picker,.textarea { width: 100%; box-sizing: border-box; background: var(--surface); border: 2rpx solid var(--line); border-radius: 14rpx; font-size: 28rpx; color: var(--text-1); }
+.field,.picker,.textarea { width: 100%; box-sizing: border-box; background: var(--surface); border: 2rpx solid var(--line); border-radius: 14rpx; font-size: 28rpx; color: var(--text-1); transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
 .field { height: 82rpx; padding: 0 22rpx; line-height: 82rpx; caret-color: var(--accent); -webkit-text-fill-color: var(--text-1); opacity: 1; }
-.field:focus { border-color: var(--info); background: var(--surface); }
+.field.is-focused,.textarea.is-focused { border-color: transparent; background: var(--input-focused); box-shadow: var(--focus-ring); }
 .field.compact { width: 270rpx; }
 .toolbar .field:not(.compact) { flex: 1; min-width: 360rpx; }
 .toolbar .search-field { flex-basis: 500rpx; }

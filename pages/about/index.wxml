@@ -14,7 +14,7 @@
     </view>
 
     <view class="info-surface entry-list profile-entries">
-      <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goFeedback"><view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.feedback}}" mode="aspectFit" /></view><view class="entry-text"><text class="entry-label profile-entry-title">反馈中心</text><text class="entry-caption profile-entry-caption">使用反馈与功能投票</text></view><image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" /></button>
+      <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goFeedback"><view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.feedback}}" mode="aspectFit" /></view><view class="entry-text"><view class="profile-title-row"><text class="entry-label profile-entry-title">反馈中心</text><text wx:if="{{hasUnseenPoll}}" class="new-poll-pill">新投票</text></view><text class="entry-caption profile-entry-caption">使用反馈与功能投票</text></view><image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" /></button>
       <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goHelp">
         <view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.help}}" mode="aspectFit" /></view><view class="entry-text">
           <text class="entry-label profile-entry-title">使用说明</text>

@@ -11,7 +11,7 @@
   </view>
 
   <!-- 输入区域 -->
-  <view class="input-group">
+  <view class="input-group {{focusedKeyboardId === '#keyboard-login' ? 'is-focused' : ''}}">
     <input
       class="code-input" id="keyboard-login" data-keyboard-target="#keyboard-login" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur"
       placeholder-class="form-placeholder"

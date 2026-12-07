@@ -117,6 +117,7 @@ exports.main = async (event = {}, context) => {
   const countersCollection = scope.collection('submission_counters');
   const subscriptionsCollection = scope.collection('message_subscriptions');
   const eventsCollection = scope.collection('system_events');
+  const pollsCollection = scope.collection('feedback_polls');
 
   if (!OPENID) return { success: false, code: 'UNAUTHENTICATED', message: '无法确认用户身份' };
 
@@ -313,8 +314,8 @@ exports.main = async (event = {}, context) => {
         ? { week_key: scheduleKeys[0], status: 'published' }
         : { week_key: _.in(scheduleKeys), status: 'published' };
 
-      // 五路纯只读查询（无事务、无锁）内网并行，将首页网络往返压减为 1 次。
-      const [userRes, overrideRes, scheduleRes, mySubmissionRes, counterRes] = await Promise.all([
+      // 六路纯只读查询（无事务、无锁）内网并行，将首页网络往返压减为 1 次。
+      const [userRes, overrideRes, scheduleRes, mySubmissionRes, counterRes, latestActivePollAt] = await Promise.all([
         resolveUserRecord(usersCollection, OPENID, scope, testSuperadmin),
         db.collection(configsCollection).doc('channel_override').get().catch(() => null),
         db.collection(schedulesCollection).where(scheduleWhere).limit(2).get()
@@ -328,7 +329,23 @@ exports.main = async (event = {}, context) => {
             const count = res.data.length ? res.data[0].count : 0;
             return Number.isInteger(count) && count >= 0 ? count : null;
           })
-          .catch(() => null)
+          .catch(() => null),
+        db.collection(pollsCollection)
+          .where({
+            deleted: _.neq(true),
+            hidden: _.neq(true),
+            closed: _.neq(true),
+            ends_at: _.gt(Date.now())
+          })
+          .orderBy('created_at', 'desc')
+          .field({ _id: true, created_at: true })
+          .limit(1)
+          .get()
+          .then(res => {
+            const row = res.data && res.data[0];
+            return row && typeof row.created_at === 'number' ? row.created_at : 0;
+          })
+          .catch(() => 0)
       ]);
 
       const channelForceOpen = !!(overrideRes && overrideRes.data && overrideRes.data.forceOpen === true);
@@ -348,7 +365,8 @@ exports.main = async (event = {}, context) => {
           scheduleLoadFailed: !scheduleRes.ok,
           mySubmission: mySubmissionRes.ok ? mySubmissionRes.row : null,
           submissionLoadFailed: !mySubmissionRes.ok,
-          submitCount: counterRes
+          submitCount: counterRes,
+          latestActivePollAt
         }
       };
     }

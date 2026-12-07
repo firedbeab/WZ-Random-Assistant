@@ -4,6 +4,20 @@ const theme = require('../../utils/theme');
 // pages/admin/admin.js
 const { cloudCall, isTestMode, canSwitchTestMode, setTestMode, storageKey } = require('../../utils/runtime');
 const { reportClientError } = require('../../utils/error-report');
+const { createTabSwipe } = require('../../utils/tab-swipe');
+
+const adminTabSwipe = createTabSwipe({
+  stateKey: '_adminTouch',
+  canStart() {
+    return this.adminTabs().includes(this.data.currentTab) && !this.data.batchMode && !this.data.publishing && !this.data._adminFeedbackLoading;
+  },
+  onSwipe(dir) {
+    const tabs = this.adminTabs();
+    const next = tabs.indexOf(this.data.currentTab) + dir;
+    if (next < 0 || next >= tabs.length) return;
+    this.switchTab({ currentTarget: { dataset: { tab: tabs[next] } } });
+  }
+});
 
 function reportAdminError(action, err) {
   if (typeof reportClientError === 'function') {
@@ -302,31 +316,10 @@ Page(theme.page(feedback.page({
     if (this.data.isSuperAdmin) tabs.push('manage');
     return tabs;
   },
-  onAdminTouchStart(e) {
-    this._adminTouch = null;
-    if (!this.adminTabs().includes(this.data.currentTab) || this.data.batchMode || this.data.publishing || this.data._adminFeedbackLoading) return;
-    const touch = e.touches && e.touches.length === 1 && e.touches[0];
-    if (!touch || !Number.isFinite(touch.clientX) || !Number.isFinite(touch.clientY) || touch.clientX < 24) return;
-    this._adminTouch = { x: touch.clientX, y: touch.clientY, time: e.timeStamp };
-  },
-  onAdminTouchMove(e) {
-    const start = this._adminTouch, touch = e.touches && e.touches.length === 1 && e.touches[0];
-    if (!start) return;
-    if (!touch || !Number.isFinite(touch.clientX) || !Number.isFinite(touch.clientY)) return this.onAdminTouchCancel();
-    const dx = Math.abs(touch.clientX - start.x), dy = Math.abs(touch.clientY - start.y);
-    if (dy > 12 && dy > dx) this.onAdminTouchCancel();
-  },
-  onAdminTouchCancel() { this._adminTouch = null; },
-  onAdminTouchEnd(e) {
-    const start = this._adminTouch; this._adminTouch = null;
-    const touch = e.changedTouches && e.changedTouches.length === 1 && e.changedTouches[0];
-    if (!start || !touch) return;
-    const dx = touch.clientX - start.x, dy = touch.clientY - start.y, elapsed = e.timeStamp - start.time;
-    if (!Number.isFinite(dx) || !Number.isFinite(dy) || elapsed < 50 || elapsed > 650 || Math.abs(dx) < 60 || Math.abs(dy) > 50 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-    const tabs = this.adminTabs(), next = tabs.indexOf(this.data.currentTab) + (dx < 0 ? 1 : -1);
-    if (next < 0 || next >= tabs.length) return;
-    this.switchTab({ currentTarget: { dataset: { tab: tabs[next] } } });
-  },
+  onAdminTouchStart: adminTabSwipe.start,
+  onAdminTouchMove: adminTabSwipe.move,
+  onAdminTouchCancel: adminTabSwipe.cancel,
+  onAdminTouchEnd: adminTabSwipe.end,
 
   loadTabData(tab) {
     if (tab === 'codes') {

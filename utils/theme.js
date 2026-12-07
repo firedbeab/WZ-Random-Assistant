@@ -32,13 +32,13 @@ const PALETTES = {
       accent: '#28764f', 'accent-weak': '#e8f2ec', 'accent-pressed': '#246a48',
       'accent-disabled': '#8aab98', 'on-accent': '#ffffff',
       'gradient-open-start': '#e2efe7', 'gradient-open-mid': '#eef1ea',
-      'focus-ring': '0 0 0 4rpx rgba(40, 118, 79, .22)'
+      'focus-ring': '0 0 0 2rpx rgba(40,118,79,.10), 0 0 14rpx 2rpx rgba(40,118,79,.22)'
     },
     dark: {
       accent: '#7ed5a1', 'accent-weak': '#233d2e', 'accent-pressed': '#a0e2b9',
       'accent-disabled': '#4c6d58', 'on-accent': '#102218',
       'gradient-open-start': '#1c2b22', 'gradient-open-mid': '#18231c',
-      'focus-ring': '0 0 0 4rpx rgba(126, 213, 161, .3)'
+      'focus-ring': '0 0 0 2rpx rgba(126,213,161,.16), 0 0 18rpx 3rpx rgba(126,213,161,.30)'
     }
   }
 };
@@ -221,7 +221,7 @@ function viewportStyle(metrics, keyboard = 0, pageSpace = 0) {
   return '--window-height:' + metrics.height + 'px;--keyboard-inset:' + keyboard + 'px;--keyboard-page-space:' + pageSpace + 'px;--sheet-scroll-height:' + sheetHeight + 'px;--feedback-top:' + (metrics.nav + 12) + 'px;--navigation-height:' + metrics.nav + 'px;';
 }
 function page(definition) {
-  const result = { ...definition, data: { ...viewData(), ...definition.data } };
+  const result = { ...definition, data: { ...viewData(), focusedKeyboardId: '', ...definition.data } };
   function updateKeyboard(page, metrics, height) {
     const overlap = Math.max(0, height - Math.max(0, page._viewport.height - metrics.height));
     const space = height && page._keyboardTarget && page._keyboardTarget.layer === 'page' ? height + 24 : 0;
@@ -233,7 +233,10 @@ function page(definition) {
     this._keyboardBlurTimer = null; this._keyboardZeroTimer = null;
     this._keyboardHeight = 0; this._keyboardTarget = null; this._keyboardFocusEnded = true;
     keyboardAvoid.clear(this);
-    if (this._appearanceVisible && this._viewport) this.setData({ viewportStyle: viewportStyle(this._viewport) });
+    const patch = {};
+    if (this.data && this.data.focusedKeyboardId) patch.focusedKeyboardId = '';
+    if (this._appearanceVisible && this._viewport) patch.viewportStyle = viewportStyle(this._viewport);
+    if (Object.keys(patch).length) this.setData(patch);
   };
   result.onKeyboardFieldFocus = function (e) {
     const data = e.currentTarget && e.currentTarget.dataset || {};
@@ -242,12 +245,16 @@ function page(definition) {
     this._keyboardBlurTimer = null; this._keyboardZeroTimer = null;
     this._keyboardFocusEnded = false;
     this._keyboardTarget = { selector: data.keyboardTarget, layer: data.keyboardLayer || 'page' };
+    if (this.data && this.data.focusedKeyboardId !== data.keyboardTarget) {
+      this.setData({ focusedKeyboardId: data.keyboardTarget });
+    }
     if (e.detail && Number(e.detail.height) > 0) this._keyboardHeight = Number(e.detail.height);
     updateKeyboard(this, viewportMetrics(), this._keyboardHeight || 0);
   };
   result.onKeyboardFieldBlur = function (e) {
     const data = e && e.currentTarget && e.currentTarget.dataset || {};
     if (data.keyboardTarget && this._keyboardTarget && data.keyboardTarget !== this._keyboardTarget.selector) return;
+    if (this.data && this.data.focusedKeyboardId) this.setData({ focusedKeyboardId: '' });
     keyboardAvoid.clear(this);
     // A second field may receive focus immediately; keep the spacer until the
     // transition settles so the page does not collapse between focus events.
@@ -302,6 +309,7 @@ function page(definition) {
     this._appearanceVisible = false;
     clearTimeout(this._keyboardBlurTimer); clearTimeout(this._keyboardZeroTimer); this._keyboardBlurTimer = null; this._keyboardZeroTimer = null; this._keyboardHeight = 0;
     this._keyboardTarget = null; keyboardAvoid.clear(this);
+    if (this.data && this.data.focusedKeyboardId) this.setData({ focusedKeyboardId: '' });
     if (definition.onHide) return definition.onHide.apply(this, args);
   };
   result.onResize = function (...args) {

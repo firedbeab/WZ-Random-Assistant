@@ -24,6 +24,7 @@ function normalizeSongNameClient(value) {
 const { unlockTapCount } = require('../../utils/dice-easter-egg');
 const eggPhotos = require('../../utils/easter-egg-photos');
 const homePresentation = require('../../utils/home-presentation');
+const pollBadge = require('../../utils/poll-badge');
 
 Page(theme.page(feedback.notifications({
   data: {
@@ -52,7 +53,8 @@ Page(theme.page(feedback.notifications({
     hasSubmitted: false,
     ...homePresentation.submissionView(null),
     schedulePublished: false,
-    totalSubmissions: 0 // 本周总提交次数
+    totalSubmissions: 0, // 本周总提交次数
+    hasUnseenPoll: false
   },
 
     // 获取用户信息并更新全局状态
@@ -319,6 +321,10 @@ Page(theme.page(feedback.notifications({
           nextOpenText: homePresentation.nextOpenText(bjTime, !!userInfo.channelForceClose),
           hoursLeftText: channelOpen ? homePresentation.hoursLeftText(bjTime) : ''
         };
+        if (typeof pollBadge.syncLatestActivePollAt === 'function') {
+          pollBadge.syncLatestActivePollAt(snap.latestActivePollAt || 0);
+          patch.hasUnseenPoll = pollBadge.hasUnseenPoll();
+        }
         if (Number.isInteger(snap.submitCount) && snap.submitCount >= 0) {
           patch.totalSubmissions = snap.submitCount;
         }
@@ -404,6 +410,10 @@ Page(theme.page(feedback.notifications({
       if (currentMode !== this.data.isTestMode) {
         this.setData({ isTestMode: currentMode });
         this._diceTapTarget = unlockTapCount(currentMode);
+      }
+      if (typeof pollBadge.hasUnseenPoll === 'function') {
+        const unseen = pollBadge.hasUnseenPoll();
+        if (unseen !== this.data.hasUnseenPoll) this.setData({ hasUnseenPoll: unseen });
       }
       if (this._loading) return; // onLoad 未完成时跳过，避免并发冲突
       await this.loadHomeSnapshot();

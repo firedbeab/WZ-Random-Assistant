@@ -27,7 +27,7 @@ page {
   --on-accent: #ffffff;
   --gradient-open-start: #cbd9cf;
   --gradient-open-mid: #e5e9e3;
-  --focus-ring: 0 0 0 4rpx rgba(40, 118, 79, .22);
+  --focus-ring: 0 0 0 2rpx rgba(40,118,79,.10), 0 0 14rpx 2rpx rgba(40,118,79,.22);
   --avatar-surface: #d0e1d8;
   --on-avatar: #256e49;
   --gradient-closed-start: #cbd9cf;
@@ -77,7 +77,7 @@ page {
     --on-accent: #102218;
     --gradient-open-start: #1c2b22;
     --gradient-open-mid: #18231c;
-    --focus-ring: 0 0 0 4rpx rgba(126, 213, 161, .3);
+    --focus-ring: 0 0 0 2rpx rgba(126,213,161,.16), 0 0 18rpx 3rpx rgba(126,213,161,.30);
     --avatar-surface: #344d3e;
     --on-avatar: #7ed5a1;
     --gradient-closed-start: #1c2b22;

@@ -45,6 +45,14 @@ page {
   color: var(--text-1);
   font-size: 27rpx;
   box-sizing: border-box;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.field-input.is-focused,
+.content-input.is-focused {
+  border-color: transparent;
+  background: var(--input-focused);
+  box-shadow: var(--focus-ring);
 }
 
 .field-input {

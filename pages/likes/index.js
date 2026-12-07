@@ -1,4 +1,5 @@
-const theme=require('../../utils/theme'),feedback=require('../../utils/admin-feedback'),community=require('../../utils/community'),likes=require('../../utils/song-likes'),journal=require('../../utils/song-journal');
+const theme=require('../../utils/theme'),feedback=require('../../utils/admin-feedback'),community=require('../../utils/community'),likes=require('../../utils/song-likes'),journal=require('../../utils/song-journal'),{createTabSwipe}=require('../../utils/tab-swipe');
+const likesTabSwipe=createTabSwipe({stateKey:'_touch',canStart(){return !this.data.sheet&&!this.data.busy;},onSwipe(dir){if((dir>0&&this.data.tab==='submissions')||(dir<0&&this.data.tab==='likes'))this.switchTab({currentTarget:{dataset:{tab:dir>0?'likes':'submissions'}}});}});
 function monthNow(){return new Date(Date.now()+8*3600000).toISOString().slice(0,7);}
 function months(){const d=new Date(monthNow()+'-01T00:00:00Z');return Array.from({length:7},(_,i)=>{const n=new Date(d);n.setUTCMonth(n.getUTCMonth()-i);return n.toISOString().slice(0,7);});}
 Page(theme.page(feedback.page({
@@ -23,10 +24,10 @@ Page(theme.page(feedback.page({
  switchTab(e){const tab=e.currentTarget.dataset.tab;if(this.data.busy||this.data.sheet||!['likes','submissions'].includes(tab)||tab===this.data.tab)return;this.showPanel({tab});},
  changeMonth(e){if(this.data.busy||this.data.sheet)return;const i=this.data.monthIndex+Number(e.currentTarget.dataset.step);if(i<0||i>=this.data.months.length)return;this.showPanel({monthIndex:i,month:this.data.months[i]});},
  toggleGroup(e){const key=e.currentTarget.dataset.date;this._expanded[key]=!this._expanded[key];this.setData({groups:journal.groups(this.data.entries,this._expanded,this.data.tab)});},
- touchStart(e){const t=e.touches&&e.touches.length===1&&e.touches[0];this._touch=t&&!this.data.sheet&&!this.data.busy&&t.clientX>24?{x:t.clientX,y:t.clientY,time:e.timeStamp}:null;},
- touchMove(e){const t=e.touches&&e.touches[0],s=this._touch;if(s&&(!t||Math.abs(t.clientY-s.y)>18&&Math.abs(t.clientY-s.y)>Math.abs(t.clientX-s.x)))this._touch=null;},
- touchCancel(){this._touch=null;},
- touchEnd(e){const s=this._touch,t=e.changedTouches&&e.changedTouches.length===1&&e.changedTouches[0];this._touch=null;if(s&&t&&e.timeStamp-s.time<650&&Math.abs(t.clientX-s.x)>64&&Math.abs(t.clientX-s.x)>Math.abs(t.clientY-s.y)*1.8)this.switchTab({currentTarget:{dataset:{tab:t.clientX<s.x?'likes':'submissions'}}});},
+ touchStart:likesTabSwipe.start,
+ touchMove:likesTabSwipe.move,
+ touchCancel:likesTabSwipe.cancel,
+ touchEnd:likesTabSwipe.end,
  openRecord(e){const entry=this.data.entries.find(r=>r.recordKey===e.currentTarget.dataset.key);if(entry)this.openSheet('detail',{detail:entry});},
  async cancelLike(){
   if(this.data.busy||!this.data.detail||!this.data.detail.interactive||this.data.detail.kind!=='likes')return;const item=this.data.detail;

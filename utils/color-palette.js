@@ -53,10 +53,14 @@ function generate(seed, mode, neutrals) {
       if (readable(accent)) break;
     }
   }
+  const [ar, ag, ab] = rgb(accent);
+  const focusRing = dark
+    ? `0 0 0 2rpx rgba(${ar},${ag},${ab},.16), 0 0 18rpx 3rpx rgba(${ar},${ag},${ab},.30)`
+    : `0 0 0 2rpx rgba(${ar},${ag},${ab},.10), 0 0 14rpx 2rpx rgba(${ar},${ag},${ab},.22)`;
   return { accent, 'accent-weak': mix(base, accent, dark ? .12 : .06), 'accent-pressed': mix(accent, target, .12),
     'accent-disabled': mix(base, accent, .45), 'on-accent': on,
     'gradient-open-start': mix(base, accent, .13), 'gradient-open-mid': mix(base, accent, .045),
-    'focus-ring': `0 0 0 4rpx ${mix(base, accent, .4)}` };
+    'focus-ring': focusRing };
 }
 function hsvToHex(h, s, v) {
   const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };

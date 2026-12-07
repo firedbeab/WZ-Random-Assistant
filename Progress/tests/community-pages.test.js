@@ -14,6 +14,8 @@ function fixture(file) {
       if (name.includes('admin-feedback')) return notify;
       if (name.includes('community')) return common;
       if (name.includes('color-palette')) return require('../../utils/color-palette');
+      if (name.includes('tab-swipe')) return require('../../utils/tab-swipe');
+      if (name.includes('poll-badge')) return { hasUnseenPoll: () => false, markPollsSeen() {} };
       if (name.includes('runtime')) return { isTestMode: () => true, cloudCall: async () => ({ result: { success: true, data: null } }) };
       throw Error(name);
     }
@@ -23,18 +25,28 @@ function fixture(file) {
   return { page, state, calls, toasts, flush() { for (const fn of timers.values()) fn(); timers.clear(); } };
 }
 
-test('改票立即更新选择与比例，失败时恢复；首次投票不编造隐藏票数', async () => {
+test('改票立即更新选择与比例且无加载锁定，快速切选停手后仅发最终状态，失败时恢复；首次投票不编造隐藏票数', async () => {
   const f=fixture('feedback/index.js'),p=f.page;
-  const poll={_id:'p',choice:0,total:4,resultsVisible:true,ended:false,options:[{label:'甲',count:3,percent:75},{label:'乙',count:1,percent:25}]};
+  const poll={_id:'p',choice:0,total:4,resultsVisible:true,ended:false,options:[{label:'甲',count:3,percent:75},{label:'乙',count:1,percent:25},{label:'丙',count:0,percent:0}]};
   p.setData({tab:'polls',polls:[poll]});let reject;
   f.state.handler=()=>new Promise((resolve,fail)=>{reject=fail;});
-  const pending=p.vote(event({id:'p',choice:1}));
-  assert.equal(p.data.polls[0].choice,1);assert.equal(p.data.polls[0].options[0].percent,50);assert.equal(p.data.polls[0].options[1].percent,50);assert.equal(p.data.polls[0].votePending,true);
-  reject(Error('网络断开'));await pending;assert.equal(p.data.polls[0].choice,0);assert.equal(p.data.polls[0].options[0].percent,75);assert.equal(p.data.busy,false);
+  // 快速从 1 切到 2：立刻更新 UI，不置 busy 或 votePending
+  p.vote(event({id:'p',choice:1}));
+  assert.equal(p.data.polls[0].choice,1);assert.equal(p.data.polls[0].options[0].percent,50);assert.equal(p.data.polls[0].votePending,undefined);assert.equal(p.data.busy,false);
+  const pending=p.vote(event({id:'p',choice:2}));
+  assert.equal(p.data.polls[0].choice,2);assert.equal(f.calls.filter(c=>c.action==='vote').length,0);
+  const flushed=f.flush();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.calls.filter(c=>c.action==='vote').length,1);assert.equal(f.calls.filter(c=>c.action==='vote')[0].choice,2);
+  reject(Error('网络断开'));await pending;await flushed;
+  assert.equal(p.data.polls[0].choice,0);assert.equal(p.data.polls[0].options[0].percent,75);assert.equal(p.data.busy,false);
+  // 来回点回原选项时，停手后不发网络请求
+  p.vote(event({id:'p',choice:1}));p.vote(event({id:'p',choice:0}));
+  await f.flush();assert.equal(f.calls.filter(c=>c.action==='vote').length,1);
+  // 首次投票不编造隐藏票数
   p.setData({polls:[{...poll,choice:-1,resultsVisible:false,options:poll.options.map(o=>({...o,count:null,percent:0}))}]});let finish;
   f.state.handler=action=>action==='vote'?new Promise(resolve=>finish=resolve):Promise.resolve({items:[],hasMore:false,offset:0});
   const first=p.vote(event({id:'p',choice:1}));assert.equal(p.data.polls[0].choice,1);assert.equal(p.data.polls[0].resultsVisible,false);assert.equal(p.data.polls[0].options[0].count,null);
-  finish({});await first;assert.equal(p.data.busy,false);
+  const fl2=f.flush();await new Promise(resolve=>setImmediate(resolve));finish({});await first;await fl2;assert.equal(p.data.busy,false);
 });
 test('提交失败保留正文和幂等编号；重复点击不并发提交，成功后才清空', async () => {
   const f=fixture('feedback/index.js'),p=f.page; p.setData({content:'希望改进反馈页面'});

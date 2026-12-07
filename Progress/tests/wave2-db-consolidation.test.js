@@ -16,6 +16,7 @@ function loadGetUserInfo(options = {}) {
     subscriptions: options.subscriptions ? options.subscriptions.slice() : [],
     schedules: options.schedules ? options.schedules.slice() : [],
     submissions: options.submissions ? options.submissions.slice() : [],
+    polls: options.polls ? options.polls.slice() : [],
     counters: new Map(Object.entries(options.counters || {})),
     channelOverride: options.channelOverride || null,
     failSchedules: Boolean(options.failSchedules),
@@ -24,10 +25,16 @@ function loadGetUserInfo(options = {}) {
   };
   const matches = (row, q) => Object.entries(q || {}).every(([k, v]) => {
     if (v && Array.isArray(v.__in)) return v.__in.includes(row[k]);
+    if (v && Object.prototype.hasOwnProperty.call(v, '__neq')) return row[k] !== v.__neq;
+    if (v && Object.prototype.hasOwnProperty.call(v, '__gt')) return row[k] > v.__gt;
     return row[k] === v;
   });
   const db = {
-    command: { in: values => ({ __in: values }) },
+    command: {
+      in: values => ({ __in: values }),
+      neq: val => ({ __neq: val }),
+      gt: val => ({ __gt: val })
+    },
     serverDate: () => ({ __serverDate: true }),
     collection(name) {
       let query = {};
@@ -66,6 +73,9 @@ function loadGetUserInfo(options = {}) {
           if (name.endsWith('submission_counters')) {
             const c = state.counters.get(query._id);
             return { data: c === undefined ? [] : [{ _id: query._id, count: c }] };
+          }
+          if (name.endsWith('feedback_polls')) {
+            return { data: state.polls.filter(row => matches(row, query)).sort((a, b) => (b.created_at || 0) - (a.created_at || 0)) };
           }
           return { data: [] };
         },
@@ -252,6 +262,7 @@ test('getUserInfo.getHomeSnapshot：5 路只读并发一次返回完整首页快
     channelOverride: { forceOpen: true, forceClose: false },
     schedules: [{ _id: 's1', week_key: '2026-12-13', status: 'published', day1: [{ song_name: '稻香' }] }],
     submissions: [{ user_id: 'stu-home', week_key: '2026-12-13', song_name: '晴天', singer: '周杰伦' }],
+    polls: [{ _id: 'poll1', created_at: 1796000000000, ends_at: Date.now() + 86400000, deleted: false, hidden: false, closed: false }],
     counters: { '2026-12-13': 42 }
   });
   const snap = await f.main({
@@ -265,6 +276,7 @@ test('getUserInfo.getHomeSnapshot：5 路只读并发一次返回完整首页快
   assert.equal(snap.data.publishedSchedule._id, 's1');
   assert.equal(snap.data.mySubmission.song_name, '晴天');
   assert.equal(snap.data.submitCount, 42);
+  assert.equal(snap.data.latestActivePollAt, 1796000000000);
   assert.equal(snap.data.scheduleLoadFailed, false);
   assert.equal(snap.data.submissionLoadFailed, false);
 

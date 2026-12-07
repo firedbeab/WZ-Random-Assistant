@@ -28,6 +28,16 @@ page { background: var(--bg); color: var(--text-1); }
   font-weight: 600;
 }
 
+/* 统一清理透明/文字类按钮在原生 disabled 态出现的整块灰底，避免暴露过大的触摸热区。 */
+button[disabled]:not([type]) {
+  opacity: 1;
+}
+.text-button[disabled]:not([type]),
+.notify-action[disabled]:not([type]),
+.retry[disabled]:not([type]) {
+  background: transparent;
+}
+
 /* 统一提高原生输入控件占位文字的对比度，避免浅灰文字在真机上难以辨认。 */
 .form-placeholder {
   color: var(--placeholder);

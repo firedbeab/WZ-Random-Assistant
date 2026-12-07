@@ -44,6 +44,7 @@ function fixture() {
       if(name.includes('/community'))return common;
       if(name.includes('/color-palette'))return require('../../utils/color-palette');
       if(name.includes('/my-presentation'))return {...presentation,context:user=>presentation.context(user,clock.now)};
+      if(name.includes('/poll-badge'))return {hasUnseenPoll:()=>false};
       if(name.includes('/runtime'))return {isTestMode:()=>state.domain==='test',storageKey:key=>state.domain+'_'+key,cloudCall:async({data})=>{calls.push(data);return {result:{success:true,data:await state.handler(data)}};}};
       throw Error(name);
     }

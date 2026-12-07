@@ -48,6 +48,13 @@ page {
   display: flex;
   align-items: center;
   box-shadow: var(--shadow-sm);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.input-group.is-focused {
+  border-color: transparent;
+  background: var(--input-focused);
+  box-shadow: var(--focus-ring);
 }
 
 .code-input {

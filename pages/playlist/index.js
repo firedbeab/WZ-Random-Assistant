@@ -11,6 +11,14 @@ function reportPlaylistError(action, err) {
   }
 }
 const { playlistPresentation } = require('../../utils/playlist-presentation');
+const { createTabSwipe } = require('../../utils/tab-swipe');
+
+const playlistSwipe = createTabSwipe({
+  stateKey: '_playlistTouch',
+  onSwipe(dir) {
+    return this.selectWeek(this.data.activeTab + dir);
+  }
+});
 
 Page(theme.page(feedback.notifications({
   data: {
@@ -118,38 +126,10 @@ Page(theme.page(feedback.notifications({
     return this.loadWeekPlaylist(value, false);
   },
 
-  onPlaylistTouchStart(e) {
-    this.onPlaylistTouchCancel();
-    const touch = e.touches && e.touches.length === 1 && e.touches[0];
-    // 留出左缘系统返回手势，不拦截页面原生纵向滚动。
-    if (!touch || !Number.isFinite(touch.clientX) || !Number.isFinite(touch.clientY) || touch.clientX < 24) return;
-    this._playlistTouch = { x: touch.clientX, y: touch.clientY, time: e.timeStamp };
-  },
-
-  onPlaylistTouchMove(e) {
-    const start = this._playlistTouch;
-    if (!start) return;
-    const touch = e.touches && e.touches.length === 1 && e.touches[0];
-    if (!touch || !Number.isFinite(touch.clientX) || !Number.isFinite(touch.clientY)) return this.onPlaylistTouchCancel();
-    const dx = Math.abs(touch.clientX - start.x), dy = Math.abs(touch.clientY - start.y);
-    // 一旦开始纵向滚动，本次触摸就不再切期。
-    if (dy > 12 && dy >= dx) this.onPlaylistTouchCancel();
-  },
-
-  onPlaylistTouchEnd(e) {
-    const start = this._playlistTouch;
-    this.onPlaylistTouchCancel();
-    const touch = e.changedTouches && e.changedTouches.length === 1 && e.changedTouches[0];
-    if (!start || !touch || !Number.isFinite(touch.clientX) || !Number.isFinite(touch.clientY)) return;
-    const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
-    const duration = e.timeStamp - start.time;
-    if (!Number.isFinite(duration) || duration < 0 || duration > 600 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-    return this.selectWeek(this.data.activeTab + (dx < 0 ? 1 : -1));
-  },
-
-  onPlaylistTouchCancel() {
-    this._playlistTouch = null;
-  },
+  onPlaylistTouchStart: playlistSwipe.start,
+  onPlaylistTouchMove: playlistSwipe.move,
+  onPlaylistTouchEnd: playlistSwipe.end,
+  onPlaylistTouchCancel: playlistSwipe.cancel,
 
   onHide() {
     this.onPlaylistTouchCancel();

@@ -1,5 +1,7 @@
 @import "../../styles/community.wxss";
 .info-page { padding-top: 24rpx; }.info-head { padding-bottom: 24rpx; }.c-list-arrow { width: 28rpx; height: 28rpx; }.admin-feedback-content { margin: 26rpx 0; }
+.feedback-tabs { position:relative; gap:0; }.feedback-tabs .c-tab { flex:1; min-width:0; }.feedback-tabs .c-tab.active::before { display:none; }.feedback-tab-indicator { position:absolute; left:0; bottom:0; width:50%; transition:transform 300ms ease; pointer-events:none; }.feedback-tab-indicator.on-polls { transform:translateX(100%); }.feedback-tab-indicator > view { width:100rpx; height:4rpx; border-radius:4rpx; background:var(--accent); margin:auto; }
+@media(prefers-reduced-motion:reduce) { .feedback-tab-indicator { transition-duration:1ms; } }
 
 /* Same viewport and navigation geometry as the other management pages. */
 page { background-color:var(--bg); background-image:var(--gradient-page); background-repeat:no-repeat; background-size:100% 420px; }

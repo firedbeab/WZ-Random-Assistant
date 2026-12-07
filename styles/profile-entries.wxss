@@ -6,3 +6,5 @@
 .profile-entry .profile-entry-caption { display:block; margin-top:6rpx; font-size:24rpx; color:var(--text-2); line-height:1.75; }
 .profile-entry .profile-entry-icon { display:flex; align-items:center; justify-content:center; flex:none; width:56rpx; height:56rpx; border-radius:var(--radius-md); background:var(--accent-weak); }
 .profile-entry .profile-entry-icon image,.profile-entry>.profile-entry-arrow { display:block; flex:none; width:34rpx; height:34rpx; }
+.profile-title-row { display:flex; align-items:center; gap:12rpx; flex-wrap:wrap; min-width:0; }
+.new-poll-pill { flex:none; display:inline-flex; align-items:center; padding:2rpx 12rpx; border-radius:var(--radius-pill); background:var(--danger-weak); color:var(--danger); font-size:20rpx; line-height:1.5; font-weight:600; }

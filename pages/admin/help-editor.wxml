@@ -3,22 +3,22 @@
 <view class="page admin-page-enter" wx:if="{{!loading}}">
 <view class="admin-hero" wx:if="{{!isChangelog}}"><view class="admin-heading"><text class="admin-title">管理后台</text></view><text class="environment-tag" wx:if="{{isTestMode}}">测试模式</text></view><view class="sub-heading"><button class="sub-back" bindtap="backFromEditor" aria-label="返回上级"><image src="{{themeIcons.back}}" /></button><text>{{isChangelog ? '编辑更新日志' : '编辑说明'}}</text><button class="new-entry-button danger-text" wx:if="{{isChangelog && articleId && !isPublished}}" bindtap="onDeleteDraftChangelog" disabled="{{saving || choosingImages}}">删除草稿</button></view>
   <view class="form-card">
-    <block wx:if="{{isChangelog}}"><view class="field"><text class="field-label">版本号</text><input class="field-input" value="{{logVersion}}" bindinput="onVersionInput" maxlength="24" placeholder="例如：v2.0" placeholder-class="form-placeholder" id="keyboard-help-version" data-keyboard-target="#keyboard-help-version" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" /></view><view class="field"><text class="field-label">发布日期</text><button class="log-date-field" bindtap="chooseReleaseDate"><text>{{releaseDate}}</text><image src="{{themeIcons.chevron}}" mode="aspectFit"/></button></view></block>
+    <block wx:if="{{isChangelog}}"><view class="field"><text class="field-label">版本号</text><input class="field-input {{focusedKeyboardId === '#keyboard-help-version' ? 'is-focused' : ''}}" value="{{logVersion}}" bindinput="onVersionInput" maxlength="24" placeholder="例如：v2.0" placeholder-class="form-placeholder" id="keyboard-help-version" data-keyboard-target="#keyboard-help-version" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" /></view><view class="field"><text class="field-label">发布日期</text><button class="log-date-field" bindtap="chooseReleaseDate"><text>{{releaseDate}}</text><image src="{{themeIcons.chevron}}" mode="aspectFit"/></button></view></block>
     <view class="field">
       <text class="field-label">标题</text>
-      <input class="field-input" value="{{title}}" bindinput="onTitleInput" maxlength="40" placeholder="{{isChangelog ? '例如：新增点歌记录与点赞' : '例如：如何提交歌曲'}}" placeholder-class="form-placeholder" id="keyboard-help-title" data-keyboard-target="#keyboard-help-title" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" />
+      <input class="field-input {{focusedKeyboardId === '#keyboard-help-title' ? 'is-focused' : ''}}" value="{{title}}" bindinput="onTitleInput" maxlength="40" placeholder="{{isChangelog ? '例如：新增点歌记录与点赞' : '例如：如何提交歌曲'}}" placeholder-class="form-placeholder" id="keyboard-help-title" data-keyboard-target="#keyboard-help-title" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" />
       <text class="field-count">{{title.length}}/40</text>
     </view>
 
     <view class="field">
       <text class="field-label">{{isChangelog ? '更新摘要（可选）' : '折叠状态下的简短提示（可选）'}}</text>
-      <input class="field-input" value="{{summary}}" bindinput="onSummaryInput" maxlength="80" placeholder="{{isChangelog ? '用一句话概括本次变化' : '用一句话概括本条说明'}}" placeholder-class="form-placeholder" id="keyboard-help-summary" data-keyboard-target="#keyboard-help-summary" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" />
+      <input class="field-input {{focusedKeyboardId === '#keyboard-help-summary' ? 'is-focused' : ''}}" value="{{summary}}" bindinput="onSummaryInput" maxlength="80" placeholder="{{isChangelog ? '用一句话概括本次变化' : '用一句话概括本条说明'}}" placeholder-class="form-placeholder" id="keyboard-help-summary" data-keyboard-target="#keyboard-help-summary" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" />
       <text class="field-count">{{summary.length}}/80</text>
     </view>
 
     <view class="field">
       <text class="field-label">{{isChangelog ? '更新内容' : '详细说明'}}</text>
-      <textarea class="content-input" value="{{content}}" bindinput="onContentInput" maxlength="5000" placeholder="输入详细内容，支持换行和分段" placeholder-class="form-placeholder" id="keyboard-help-content" data-keyboard-target="#keyboard-help-content" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" auto-height></textarea>
+      <textarea class="content-input {{focusedKeyboardId === '#keyboard-help-content' ? 'is-focused' : ''}}" value="{{content}}" bindinput="onContentInput" maxlength="5000" placeholder="输入详细内容，支持换行和分段" placeholder-class="form-placeholder" id="keyboard-help-content" data-keyboard-target="#keyboard-help-content" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" auto-height></textarea>
       <text class="field-count">{{content.length}}/5000</text>
     </view>
   </view>

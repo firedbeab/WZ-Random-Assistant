@@ -4,6 +4,7 @@ const feedback = require('../../utils/admin-feedback');
 const community = require('../../utils/community');
 const colors = require('../../utils/color-palette');
 const presentation = require('../../utils/my-presentation');
+const pollBadge = require('../../utils/poll-badge');
 const { cloudCall, isTestMode, storageKey } = require('../../utils/runtime');
 // 只放本次小程序会话内存，按测试/正式域隔离；不将账号资料长期落盘。
 const snapshots = new Map();
@@ -17,7 +18,7 @@ async function readUser(data) {
 }
 Page(theme.page(feedback.page({
   data: { appVersion: APP_VERSION, alias: '点歌同学', profileReady: false, firstUseText: '正在读取首次使用日期', loading: true, error: '', refreshError: '',
-    submission: null, week: presentation.loading(), sheet: '', sheetClosing: false, busy: false, dirty: false,
+    submission: null, week: presentation.loading(), sheet: '', sheetClosing: false, busy: false, dirty: false, hasUnseenPoll: false,
     aliasVisible: false, aliasClosing: false, aliasDraft: '', aliasError: '', focusedField: '', isTestMode: isTestMode(),
     modes: [{ id: 'system', label: '跟随系统' }, { id: 'light', label: '浅色' }, { id: 'dark', label: '深色' }],
     palettes: [{ id: 'green', label: '松绿', color: colors.PRESETS.green }, { id: 'blue', label: '晴蓝', color: colors.PRESETS.blue },
@@ -37,7 +38,7 @@ Page(theme.page(feedback.page({
   },
   onShow() {
     const state = theme.getState();
-    this.setData({ selectedMode: state.mode, selectedPalette: state.palette });
+    this.setData({ selectedMode: state.mode, selectedPalette: state.palette, hasUnseenPoll: typeof pollBadge.hasUnseenPoll === 'function' ? pollBadge.hasUnseenPoll() : false });
     this.load();
   },
   onHide() { theme.flushPreference(); this.setData({ focusedField: '' }); },

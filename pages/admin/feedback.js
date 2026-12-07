@@ -2,6 +2,18 @@ const theme = require('../../utils/theme');
 const feedback = require('../../utils/admin-feedback');
 const community = require('../../utils/community');
 const { isTestMode } = require('../../utils/runtime');
+const { createTabSwipe } = require('../../utils/tab-swipe');
+const adminFeedbackSwipe = createTabSwipe({
+  stateKey: '_tabTouch',
+  canStart() {
+    return this.data.allowed && !this.data.busy && !this.data.sheet && !this.data._adminDialogVisible && !this.data.focusedField && !this.data.focusedKeyboardId;
+  },
+  onSwipe(dir) {
+    if ((dir > 0 && this.data.tab === 'feedback') || (dir < 0 && this.data.tab === 'polls')) {
+      this.switchTab({ currentTarget: { dataset: { tab: dir > 0 ? 'polls' : 'feedback' } } });
+    }
+  }
+});
 Page(theme.page(feedback.page({
   data: { allowed: false, tab: 'feedback', loading: true, error: '', entries: [], polls: [], status: '', userKey: '',
     offset: 0, hasMore: false, busy: false, sheet: '', dirty: false, sheetClosing: false, detail: null, reply: '', selectedStatus: 'received',
@@ -25,6 +37,10 @@ Page(theme.page(feedback.page({
   onUnload() { this._alive = false; clearTimeout(this._sheetTimer); },
   async onPullDownRefresh() { await this.load(); wx.stopPullDownRefresh(); },
   switchTab(e) { const tab = e.currentTarget.dataset.tab; if (this.data.busy || !['feedback', 'polls'].includes(tab) || tab === this.data.tab) return; this.setData({ tab, hasMore: false, offset: 0, error: '' }); this.load(); },
+  onTabTouchStart: adminFeedbackSwipe.start,
+  onTabTouchMove: adminFeedbackSwipe.move,
+  onTabTouchCancel: adminFeedbackSwipe.cancel,
+  onTabTouchEnd: adminFeedbackSwipe.end,
   filter(e) { if (this.data.busy) return; this.setData({ status: e.currentTarget.dataset.id }); this.load(); },
   sameUser() { const key = this.data.detail.userKey; this.setData({ userKey: key }); this.finishSheet(); this.load(); },
   clearUser() { this.setData({ userKey: '' }); this.load(); },
