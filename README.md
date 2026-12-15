@@ -24,7 +24,7 @@
 
 1. 安装微信开发者工具，导入本目录。
 2. 复制 `project.config.example.json` 为 `project.config.json`，并填入自己的小程序 AppID。该本地文件已被 Git 忽略。
-3. 在 `app.js` 和 `cloudbaserc.json` 中配置自己的 CloudBase 环境。
+3. 在 `utils/runtime.js`（`PROD_ENV_ID`）和 `cloudbaserc.json` 中配置自己的 CloudBase 环境。
 4. 创建项目所需的数据库集合、索引与安全规则。其中 `help_articles` 建议使用 `ADMINONLY`，由 `manageHelpContent` 云函数统一读写。
 5. 在 `verifyAdmin` 云函数中配置 `SUPER_ADMIN_HASH` 环境变量，值为超管通行码的 bcrypt 哈希。
 6. 逐个上传并部署 `cloudfunctions/` 下的云函数。
@@ -49,6 +49,7 @@
 当前架构、已完成改动、云端配置要求和待办见 [`Progress/广播站点歌小程序.md`](Progress/%E5%B9%BF%E6%92%AD%E7%AB%99%E7%82%B9%E6%AD%8C%E5%B0%8F%E7%A8%8B%E5%BA%8F.md)。
 
 - 当前界面约定：[DESIGN.md](DESIGN.md)。布局方向先讨论、再看 HTML 样稿、确认后才接入正式小程序。
+- v2.0 全面体检报告（2026-12-14，只读审计）：[`Progress/v2.0全面体检报告-20261214.md`](Progress/v2.0全面体检报告-20261214.md)（四路审计汇总：P1/P2 清单、文档证据链问题与下一步方向）。
 - AI 辅助审核 K.1（独立模拟样稿，未接入正式审核）：[可点击 HTML](Progress/design/mockups/K-ai-audit.html)，[流程、来源与截图](Progress/design/AI辅助审核-K版样稿-20261104.md)。
 - 历史设计样稿与接入记录保留在 `Progress/design/` 目录（含歌单 E.2/F.3、说明与关于 G 版、管理后台 H/I 版、我的与反馈 J 版），仅供参考，当前有效现状与待办以 [`Progress/广播站点歌小程序.md`](Progress/%E5%B9%BF%E6%92%AD%E7%AB%99%E7%82%B9%E6%AD%8C%E5%B0%8F%E7%A8%8B%E5%BA%8F.md) 为准。
 - 深色与主题：颜色源 `utils/theme.js`，运行 `node Progress/build-theme.cjs` 生成 WXSS 和系统主题配置；骰子核心样式构建入口 `node Progress/build-dice-core.cjs`。
