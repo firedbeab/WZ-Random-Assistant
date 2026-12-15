@@ -1,0 +1,7 @@
+@import "../../styles/community.wxss";
+@import "../../styles/profile-entries.wxss";
+.history-year { margin: 28rpx 4rpx 14rpx; }
+.history-year:first-child { margin-top: 4rpx; }
+.history-month-card { margin-bottom: 12rpx; }
+.history-empty-link { justify-content: flex-start; padding-left: 0; margin-top: 12rpx; }
+.history-foot { text-align: center; margin-top: 32rpx; }

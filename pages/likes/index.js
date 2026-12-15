@@ -29,6 +29,15 @@ Page(theme.page(feedback.page({
  touchCancel:likesTabSwipe.cancel,
  touchEnd:likesTabSwipe.end,
  openRecord(e){const entry=this.data.entries.find(r=>r.recordKey===e.currentTarget.dataset.key);if(entry)this.openSheet('detail',{detail:entry});},
+ copyDetailSong(){
+  const d=this.data.detail;if(!d||!d.title)return;
+  const line=d.singer?`${d.title} - ${d.singer}`:d.title,text=d.note?`${line}\n备注：${d.note}`:line;
+  wx.setClipboardData({
+   data:text,
+   success:()=>feedback.showClipboardToast(this,{title:'已复制',icon:'success'}),
+   fail:()=>feedback.showToast(this,{title:'复制失败，需同意隐私协议',icon:'none'})
+  });
+ },
  async cancelLike(){
   if(this.data.busy||!this.data.detail||!this.data.detail.interactive||this.data.detail.kind!=='likes')return;const item=this.data.detail;
   this.setData({busy:true,sheetError:''});

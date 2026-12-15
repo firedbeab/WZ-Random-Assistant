@@ -22,7 +22,7 @@
         </view>
         <view class="privacy-detail-item">
           <text class="privacy-dot"></text>
-          <text class="privacy-detail-text">你可以主动复制文字、保存歌单图片到相册或订阅提醒。管理员选择的图片用于说明、更新日志或彩蛋展示，不读取未选择的照片。</text>
+          <text class="privacy-detail-text">你可以主动复制文字或订阅提醒。管理员选择的图片用于说明、更新日志或彩蛋展示，不读取未选择的照片。</text>
         </view>
         <view class="privacy-detail-item"><text class="privacy-dot"></text><text class="privacy-detail-text">页面布局使用屏幕尺寸，外观偏好保存在本机。具体处理方式请查看完整指引。</text></view>
       </view>

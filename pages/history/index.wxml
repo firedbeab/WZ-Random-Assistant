@@ -1,0 +1,32 @@
+<page-meta page-style="{{appearanceStyle}} {{viewportStyle}}" />
+<view class="info-page community ornament-page">
+  <app-navigation id="pageNavigation" back parent="/pages/my/index" />
+  <image class="page-ornament" src="{{themeIcons.historyDecor}}" mode="aspectFit" aria-hidden="true" />
+  <image class="page-ornament motif-edge" src="{{themeIcons.historyDecor}}" mode="aspectFit" aria-hidden="true" />
+  <view class="info-head ornament-head compact-head">
+    <view class="info-heading-row"><text class="info-title">历史歌单</text></view>
+  </view>
+  <view class="c-content">
+    <view class="c-state" wx:if="{{loading && !years.length}}"><text class="c-title">正在读取歌单</text><text class="c-sub">请稍候。</text></view>
+    <view class="c-state" wx:elif="{{error && !years.length}}"><text class="c-title">暂时无法读取</text><text class="c-sub">{{error}}</text><button class="c-link" bindtap="retry">重新加载</button></view>
+    <view class="c-state" wx:elif="{{!years.length}}"><text class="c-title">暂无历史歌单</text><button class="c-link history-empty-link" bindtap="goCurrent">去看看歌单</button></view>
+    <block wx:else>
+      <block wx:for="{{years}}" wx:key="year" wx:for-item="yearGroup">
+        <text class="c-section history-year">{{yearGroup.label}}</text>
+        <view class="c-card profile-entries history-month-card">
+          <button class="c-entry profile-entry" wx:for="{{yearGroup.months}}" wx:key="monthKey" wx:for-item="m" bindtap="openMonth" data-month="{{m.monthKey}}">
+            <view class="c-grow">
+              <text class="c-title profile-entry-title">{{m.title}}</text>
+              <text class="c-sub profile-entry-caption">{{m.weekCount}} 期 · 共 {{m.totalSongs}} 首</text>
+            </view>
+            <image class="profile-entry-arrow" src="{{themeIcons.chevronRight}}" />
+          </button>
+        </view>
+      </block>
+      <text wx:if="{{error}}" class="c-error">{{error}}</text>
+    </block>
+    <text class="c-caption history-foot">仅保留最近六个月已发布歌单</text>
+  </view>
+</view>
+<privacy-popup id="privacyPopup" />
+<include src="../../templates/feedback.wxml" />

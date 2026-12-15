@@ -1,0 +1,13 @@
+{
+  "navigationBarTitleText": "历史歌单",
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "navigationBarTextStyle": "@navigationBarTextStyle",
+  "navigationBarBackgroundColor": "@navigationBarBackgroundColor",
+  "backgroundColor": "@backgroundColor",
+  "backgroundTextStyle": "@backgroundTextStyle",
+  "usingComponents": {
+    "app-navigation": "../../components/app-navigation/app-navigation",
+    "privacy-popup": "../../components/privacy-popup/privacy-popup"
+  }
+}

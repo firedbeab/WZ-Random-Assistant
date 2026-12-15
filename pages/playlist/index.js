@@ -12,6 +12,7 @@ function reportPlaylistError(action, err) {
 }
 const { playlistPresentation } = require('../../utils/playlist-presentation');
 const { createTabSwipe } = require('../../utils/tab-swipe');
+const { weekTabLabel } = require('../../utils/history-archive');
 
 const playlistSwipe = createTabSwipe({
   stateKey: '_playlistTouch',
@@ -36,6 +37,8 @@ Page(theme.page(feedback.notifications({
     activeTab: 0,
     likesEpoch: 0,
     historical: false,
+    archiveMode: false,
+    archiveTitle: '',
     renderedWeeks: [0],
     tabIndicatorReady: false,
     tabIndicatorStyle: '',
@@ -48,13 +51,36 @@ Page(theme.page(feedback.notifications({
 
   onLoad(options = {}) {
     this._historyWeek = typeof options.week === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.week) ? options.week : '';
+    const archiveMonth = typeof options.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : '';
+    const rawWeeks = typeof options.weeks === 'string' ? options.weeks.split(',').filter(w => /^\d{4}-\d{2}-\d{2}$/.test(w)) : [];
+    this._archiveWeeks = !this._historyWeek && archiveMonth && rawWeeks.length ? rawWeeks : null;
+
+    if (this._archiveWeeks) {
+      const [yearNum, monthNum] = archiveMonth.split('-').map(Number);
+      const formatLabel = typeof weekTabLabel === 'function' ? weekTabLabel : wk => wk.slice(5).replace('-', '.');
+      const tabs = this._archiveWeeks.map((wk, index) => ({ label: formatLabel(wk), value: index }));
+      this._prefetchEnabled = true;
+      this._prefetchStarted = false;
+      this._playlistUnloaded = false;
+      this.setData({
+        archiveMode: true,
+        archiveTitle: `${yearNum}年${monthNum}月歌单`,
+        tabs,
+        activeTab: 0,
+        renderedWeeks: [0],
+        historical: false
+      });
+      this.loadWeekPlaylist(0, false);
+      return;
+    }
+
     const activeTab = ['1', '2'].includes(options.tab) ? Number(options.tab) : 0;
     this._prefetchEnabled = !this._historyWeek;
     this._prefetchStarted = false;
     this._playlistUnloaded = false;
     this.setData({ activeTab, renderedWeeks: [activeTab], historical: !!this._historyWeek });
     this.loadWeekPlaylist(activeTab, false);
-    this.checkSubStatus();
+    if (!this._historyWeek) this.checkSubStatus();
   },
 
   onReady() {
@@ -103,7 +129,8 @@ Page(theme.page(feedback.notifications({
   // "最新"对应最近一个已过去的周日（抽取发生的那天）
   // 周一~周六 → 上一个周日；周日当天 → 本周日
   getWeekKeyByOffset(offset) {
-    if(this._historyWeek)return this._historyWeek;
+    if (this._historyWeek) return this._historyWeek;
+    if (this._archiveWeeks) return this._archiveWeeks[offset] || '';
     const now = new Date();
     const bjTime = new Date(now.getTime() + 8 * 60 * 60 * 1000);
     const day = bjTime.getUTCDay(); // 0=周日 ... 6=周六

@@ -27,6 +27,7 @@ Page(theme.page(feedback.page({
   },
   ...community.sheetMethods,
   goLikes() { wx.navigateTo({url:'/pages/likes/index'}); },
+  goHistory() { wx.navigateTo({ url: '/pages/history/index' }); },
   onLoad() {
     this._alive = true;
     const cached = snapshots.get(cacheKey());

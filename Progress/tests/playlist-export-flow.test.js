@@ -34,12 +34,11 @@ function fixture() {
       if (state.limit && options.width > state.limit) options.fail(new Error('memory'));
       else options.success({ tempFilePath: 'page-' + state.outputs.length });
     },
-    saveImageToPhotosAlbum(args) {
-      state.files.push(args.filePath);
-      if (state.denied) args.fail({ errMsg: 'saveImageToPhotosAlbum:fail auth deny' });
-      else args.success();
+    previewImage(args) {
+      state.files.push(args.current);
+      if (state.previewFail) args.fail({ errMsg: 'previewImage:fail error' });
+      else if (args.success) args.success();
     },
-    openSetting(args) { args.success({ authSetting: { 'scope.writePhotosAlbum': true } }); },
     setClipboardData(args) { state.copies.push(args.data); args.success(); }
   };
   let config;
@@ -100,7 +99,7 @@ test('回读失败只重试读取，云端排期被替换、撤回、改版或�
     assert.equal(f.events.at(-1)[0], 'stale');
   }
 });
-test('离开弹窗后迟到的响应失效，重试小画布，拒绝相册可重新设置', async () => {
+test('离开弹窗后迟到的响应失效，重试小画布，大图预览异常给出温和提示', async () => {
   const f = fixture();
   let resolve;
   f.deferred = new Promise(done => { resolve = done; });
@@ -111,12 +110,13 @@ test('离开弹窗后迟到的响应失效，重试小画布，拒绝相册可�
   f.limit = 800;
   await f.c.open(target); await tick();
   assert.deepEqual(f.outputs.map(([w]) => w), [1125, 750]);
-  f.denied = true;
+  f.previewFail = true;
   await f.c.save();
-  assert.equal(f.c.data.denied, true);
-  f.c.settings();
-  assert.equal(f.c.data.denied, false);
-  assert.equal(f.files.length, 1);
+  assert.match(f.c.data.notice, /无法打开大图/);
+  f.previewFail = false;
+  await f.c.save();
+  assert.equal(f.c.data.notice, '');
+  assert.equal(f.files.at(-1), 'page-2');
 });
 test('超长歌单按页预览保存，长图异常仍能导出全文', async () => {
   const f = fixture();

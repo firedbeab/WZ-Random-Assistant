@@ -2,20 +2,22 @@
 <view class="playlist-page">
   <app-navigation back="{{true}}" />
   <view class="playlist-head">
-    <text class="page-title">{{historical ? '历史歌单' : '每周歌单'}}</text>
+    <text class="page-title">{{historical ? '历史歌单' : (archiveMode ? archiveTitle : '每周歌单')}}</text>
 
-    <view wx:if="{{subscribed}}" class="notify-status" aria-label="本周发布提醒已开启">
-      <image class="notify-icon" src="{{themeIcons.bellMuted}}" mode="aspectFit" aria-hidden="true" />
-      <text>本周已开启</text>
-    </view>
-    <button wx:else class="notify-action {{subscribing ? 'is-disabled' : ''}}" bindtap="onEnableSub" disabled="{{subscribing}}" hover-class="text-pressed" aria-label="开启本周发布提醒">
-      <image class="notify-icon" src="{{subscribing ? themeIcons.bellMuted : themeIcons.bell}}" mode="aspectFit" aria-hidden="true" />
-      <text>{{subscribing ? '开启中…' : '发布提醒'}}</text>
-    </button>
+    <block wx:if="{{!historical && !archiveMode}}">
+      <view wx:if="{{subscribed}}" class="notify-status" aria-label="本周发布提醒已开启">
+        <image class="notify-icon" src="{{themeIcons.bellMuted}}" mode="aspectFit" aria-hidden="true" />
+        <text>本周已开启</text>
+      </view>
+      <button wx:else class="notify-action {{subscribing ? 'is-disabled' : ''}}" bindtap="onEnableSub" disabled="{{subscribing}}" hover-class="text-pressed" aria-label="开启本周发布提醒">
+        <image class="notify-icon" src="{{subscribing ? themeIcons.bellMuted : themeIcons.bell}}" mode="aspectFit" aria-hidden="true" />
+        <text>{{subscribing ? '开启中…' : '发布提醒'}}</text>
+      </button>
+    </block>
   </view>
   <view class="playlist-content" bindtouchstart="onPlaylistTouchStart" bindtouchmove="onPlaylistTouchMove" bindtouchend="onPlaylistTouchEnd" bindtouchcancel="onPlaylistTouchCancel">
   <view class="playlist-tools">
-    <view wx:if="{{!historical}}" class="week-tabs {{tabIndicatorReady ? 'indicator-ready' : ''}}" role="tablist" aria-label="选择歌单期次">
+    <view wx:if="{{!historical}}" class="week-tabs {{archiveMode ? 'archive-tabs' : ''}} {{tabIndicatorReady ? 'indicator-ready' : ''}}" role="tablist" aria-label="选择歌单期次">
       <button wx:for="{{tabs}}" wx:key="value" class="tab-item {{activeTab === item.value ? 'active' : ''}}" bindtap="switchWeek" data-value="{{item.value}}" role="tab" aria-selected="{{activeTab === item.value}}" hover-class="text-pressed">{{item.label}}</button>
       <view wx:if="{{tabIndicatorReady}}" class="tab-indicator" style="{{tabIndicatorStyle}}" aria-hidden="true"></view>
     </view>
@@ -24,7 +26,7 @@
       <text class="period-count num" wx:if="{{schedule && !loading}}">共 {{playlistTotal}} 首</text>
     </view>
     <view class="copy-tip">
-      <view class="copy-help"><text>{{historical ? '长按曲目复制' : '左右滑动切换歌单'}}</text><text wx:if="{{!historical && schedule && !loading && playlistTotal > 0}}"> · 长按曲目复制</text></view>
+      <view class="copy-help"><text>{{tabs.length > 1 && !historical ? '左右滑动切换歌单' : '长按曲目复制'}}</text><text wx:if="{{tabs.length > 1 && !historical && schedule && !loading && playlistTotal > 0}}"> · 长按曲目复制</text></view>
       <button wx:if="{{schedule && !loading && !showingCached && !loadError}}" class="export-action" bindtap="exportWeek" hover-class="text-pressed" disabled="{{revalidating}}" aria-label="导出整期歌单图片或文字">导出整期</button>
     </view>
   </view>

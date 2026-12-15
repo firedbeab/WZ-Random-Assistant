@@ -31,6 +31,18 @@ function getLatestScheduleWeekKeyBj(bjTime) {
   return sun.toISOString().split('T')[0];
 }
 
+function expiresAtWeekKey(week) {
+  if (typeof week !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return 0;
+  const d = new Date(week + 'T00:00:00Z');
+  if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== week || d.getUTCDay() !== 0) return 0;
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + 6);
+  const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, end));
+  return d.getTime() - 8 * 3600000;
+}
+
 function isRegularOpenBj(bjTime) {
   const day = bjTime.getUTCDay();
   const hour = bjTime.getUTCHours();
@@ -155,6 +167,32 @@ exports.main = async (event = {}, context) => {
         .limit(1)
         .get();
       return { success: true, data: result.data[0] || null };
+    }
+
+    if (event.action === 'listPublishedArchives') {
+      const nowMs = Date.now();
+      const result = await db.collection(schedulesCollection)
+        .where({ status: 'published' })
+        .orderBy('week_key', 'desc')
+        .field({ _id: true, week_key: true, day1: true, day2: true, day3: true, day4: true, day5: true })
+        .limit(40)
+        .get();
+      const seen = new Set();
+      const items = [];
+      for (const doc of (result.data || [])) {
+        const weekKey = doc && doc.week_key;
+        if (!weekKey || seen.has(weekKey) || expiresAtWeekKey(weekKey) <= nowMs) continue;
+        seen.add(weekKey);
+        let songCount = 0;
+        for (let d = 1; d <= 5; d++) {
+          const list = Array.isArray(doc['day' + d]) ? doc['day' + d] : [];
+          for (const song of list) {
+            if (song && typeof song.song_name === 'string' && song.song_name) songCount++;
+          }
+        }
+        items.push({ _id: doc._id, weekKey, songCount });
+      }
+      return { success: true, data: { items } };
     }
 
     if (event.action === 'getMySubmission') {
@@ -387,7 +425,7 @@ exports.main = async (event = {}, context) => {
       message: userRes.isNew ? '新用户创建成功' : '获取成功'
     };
   } catch (err) {
-    const action = ['getLatestSubmission', 'getPublishedSchedule', 'getMySubmission', 'getSubmitCount',
+    const action = ['getLatestSubmission', 'getPublishedSchedule', 'listPublishedArchives', 'getMySubmission', 'getSubmitCount',
       'getSubscriptionStatus', 'saveSubscription', 'reportClientError', 'getHomeSnapshot'].includes(event.action)
       ? event.action : 'getUserInfo';
     console.warn('[用户信息] 后端异常', { source: 'server', module: 'getUserInfo', action,

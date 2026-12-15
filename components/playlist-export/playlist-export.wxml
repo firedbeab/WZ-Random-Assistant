@@ -47,8 +47,7 @@
           <button wx:if="{{published}}" class="secondary" bindtap="selectText">文字版</button>
           <button class="primary" bindtap="selectImage">重新生成</button>
         </block>
-        <button wx:elif="{{denied}}" class="primary" bindtap="settings" disabled="{{busy}}">打开相册设置</button>
-        <button wx:else class="primary {{busy || !path ? 'waiting' : ''}}" bindtap="save" loading="{{busy}}" disabled="{{busy || !path}}">{{pages > 1 ? '保存这一张' : '保存到相册'}}</button>
+        <button wx:else class="primary {{busy || !path ? 'waiting' : ''}}" bindtap="save" loading="{{busy}}" disabled="{{busy || !path}}">{{pages > 1 ? '查看大图保存（第 ' + (index + 1) + ' 张）' : '查看大图保存'}}</button>
       </view>
     </block>
   </view>

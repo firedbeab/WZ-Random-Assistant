@@ -11,13 +11,15 @@
 .secondary, .primary, .format, .close, .page-button { flex: 1; margin: 0; padding: 0 8rpx; border: 0; border-radius: 14rpx; min-height: 88rpx; line-height: 88rpx; font-size: 28rpx; font-weight: 500; }
 .secondary::after, .primary::after, .close::after, .format::after, .page-button::after { border: 0; }
 .secondary { color: var(--text-2); background: var(--surface-2); }
+.secondary[disabled]:not([type]) { color: var(--text-disabled); background: var(--surface-2); opacity: .65; }
 .primary { color: var(--on-accent); background: var(--accent); }
-.primary.waiting { color: var(--on-accent); background: var(--accent-disabled); }
+.primary.waiting, .primary[disabled]:not([type]) { color: var(--on-accent); background: var(--accent-disabled); opacity: 1; }
 .close { display: flex; align-items: center; justify-content: center; flex: none; width: 88rpx; margin-right: -18rpx; background: transparent; }
 .close-image { width: 40rpx; height: 40rpx; }
 .formats { border-radius: 18rpx; padding: 6rpx; background: var(--surface-2); margin-bottom: 20rpx; gap: 6rpx; }
 .format { min-height: 76rpx; line-height: 76rpx; color: var(--text-2); background: transparent; }
-.selected { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: var(--shadow-sm); }
+.format[disabled]:not([type]) { color: var(--text-disabled); background: transparent; opacity: .65; }
+.selected, .format.selected[disabled]:not([type]) { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: var(--shadow-sm); }
 .preview { display: block; height: 50vh; background: var(--bg); overflow: hidden; border-radius: 16rpx; }
 .image { display: block; width: 100%; }
 .text { display: block; padding: 22rpx; white-space: pre-wrap; word-break: break-all; line-height: 1.8; }
@@ -26,6 +28,7 @@
 .notice { display: block; margin-top: 16rpx; font-size: 25rpx; text-align: center; color: var(--text-2); }
 .pager { text-align: center; color: var(--text-2); font-size: 24rpx; }
 .page-button { color: var(--accent); background: transparent; }
+.page-button[disabled]:not([type]) { color: var(--text-disabled); background: transparent; opacity: .65; }
 .page-button.muted { color: var(--text-disabled); }
 .sheet .actions { margin-top: 24rpx; }
 .canvas { position: fixed; width: 1px; height: 1px; left: -100px; top: -100px; pointer-events: none; }

@@ -115,7 +115,7 @@ function iconSources(tokens) {
     person: svg('<circle cx="10" cy="6" r="3"/><path d="M4 17v-2a6 6 0 0 1 12 0v2"/>', tokens.accent)
   };
   // Explicit intrinsic size avoids low-resolution decoding on large wx:image.
-  for (const key of ['journal','heartFilled','about','feedback','appearance','person','help','changelog']) {
+  for (const key of ['journal','heartFilled','about','feedback','appearance','person','help','changelog','history']) {
     const body=decodeURIComponent(icons[key].split(',')[1]).replace('<svg ','<svg width="512" height="512" ');
     icons[key+'Decor']='data:image/svg+xml,'+encodeURIComponent(body);
   }

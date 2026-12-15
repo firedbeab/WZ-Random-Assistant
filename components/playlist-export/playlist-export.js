@@ -5,7 +5,7 @@ const { exportText, layoutPlaylist, drawPlaylist } = require('../../utils/playli
 
 const initial = {
   stage: '', range: '', count: 0, published: false, format: 'image', text: '',
-  path: '', index: 0, pages: 0, busy: false, renderError: false, denied: false, notice: '', error: ''
+  path: '', index: 0, pages: 0, busy: false, renderError: false, notice: '', error: ''
 };
 
 function findCanvas(owner) {
@@ -167,17 +167,13 @@ Component(theme.component({
       };
       const fail = err => {
         const message = String((err && err.errMsg) || '');
-        if (image && /auth deny|auth denied|authorize:fail|permission denied/i.test(message)) {
-          finish({ denied: true, notice: '未获相册写入权限，可在设置中允许保存图片。' });
-        } else {
-          finish({ notice: /cancel/i.test(message) ? '已取消' : (image ? '图片未保存，请重试。' : '复制失败，可长按文字手动复制。') });
-        }
+        finish({ notice: /cancel/i.test(message) ? '已取消' : (image ? '暂时无法打开大图，请稍后重试。' : '复制失败，可长按文字手动复制。') });
       };
       try {
         if (image) {
-          wx.saveImageToPhotosAlbum({
-            filePath: this.data.path, fail,
-            success: () => finish({ notice: this.data.pages > 1 ? '第 ' + (this.data.index + 1) + ' 张已保存' : '已保存到相册' })
+          wx.previewImage({
+            current: this.data.path, urls: [this.data.path], fail,
+            success: () => finish({})
           });
         } else {
           wx.setClipboardData({
@@ -188,14 +184,6 @@ Component(theme.component({
       } catch (err) { fail(err); }
     },
     save() { return this.deliver(true); },
-    copy() { return this.deliver(false); },
-    settings() {
-      const target = this._target;
-      wx.openSetting({ success: result => {
-        if (this._target === target && result.authSetting && result.authSetting['scope.writePhotosAlbum']) {
-          this.setData({ denied: false, notice: '已获得权限，请再次点击保存。' });
-        }
-      } });
-    }
+    copy() { return this.deliver(false); }
   }
 }));
