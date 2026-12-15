@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-15",
+  "backupCommit": "9d7eef0",
+  "deployment": "incremental",
+  "sourceReadbackVerified": true,
+  "developmentVersion": "2.0.6",
+  "compiledBytes": 700624,
+  "frontendPublished": false,
+  "functions": [
+    {
+      "name": "drawWeeklyPlaylist",
+      "file": "index.js",
+      "sha256": "ad0c992023fe077b2f2fcbb7ea15f557e55abc59906887ea80404df610d8917d",
+      "timeout": 60,
+      "runtime": "Nodejs16.13",
+      "status": "Active"
+    },
+    {
+      "name": "adminAuditPlaylist",
+      "file": "index.js",
+      "sha256": "198d02d70d556b328751052dfa9ffc4f39045db2a93ca9da8db78a5ef011730a",
+      "timeout": 60,
+      "runtime": "Nodejs16.13",
+      "status": "Active"
+    }
+  ]
+}

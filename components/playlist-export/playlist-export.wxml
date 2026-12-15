@@ -1,0 +1,56 @@
+<view wx:if="{{stage}}" class="export-layer" style="{{appearanceStyle}}">
+  <view class="shade" catchtap="close" catchtouchmove="noop"></view>
+  <view wx:if="{{stage === 'prompt'}}" class="prompt" catchtouchmove="noop">
+    <text class="heading">歌单已发布</text>
+    <text class="summary">{{range}}　·　共 {{count}} 首</text>
+    <text class="question">需要导出本期完整歌单图片吗？</text>
+    <view class="actions">
+      <button class="secondary" bindtap="close">暂不导出</button>
+      <button class="primary" bindtap="readPublished">预览长图</button>
+    </view>
+  </view>
+  <view wx:else class="sheet">
+    <view class="head" catchtouchmove="noop">
+      <text class="heading">{{published && format === 'image' ? '歌单长图' : '导出整期歌单'}}</text>
+      <button class="close" bindtap="close" aria-label="关闭导出"><image class="close-image" src="{{themeIcons.close}}" /></button>
+    </view>
+    <view wx:if="{{!published && stage === 'ready'}}" class="formats">
+      <button class="format {{format === 'image' ? 'selected' : ''}}" bindtap="selectImage" disabled="{{busy}}">长图</button>
+      <button class="format {{format === 'text' ? 'selected' : ''}}" bindtap="selectText" disabled="{{busy}}">文字</button>
+    </view>
+    <view wx:if="{{stage !== 'ready'}}" class="state">
+      <text>{{stage === 'loading' ? '正在核对已发布的歌单…' : error}}</text>
+      <button wx:if="{{stage === 'error'}}" class="secondary retry" bindtap="readPublished">重新读取</button>
+      <button wx:if="{{stage === 'stale'}}" class="secondary retry" bindtap="close">知道了</button>
+    </view>
+    <block wx:else>
+      <scroll-view wx:if="{{format === 'text'}}" scroll-y class="preview" show-scrollbar="{{false}}">
+        <text class="text" user-select="{{true}}">{{text}}</text>
+      </scroll-view>
+      <block wx:else>
+        <view wx:if="{{renderError}}" class="state"><text>长图生成失败，请重试或复制文字。</text></view>
+        <view wx:elif="{{!path}}" class="state">正在生成长图…</view>
+        <scroll-view wx:else scroll-y class="preview" show-scrollbar="{{false}}">
+          <image class="image" src="{{path}}" mode="widthFix" bindtap="enlarge" binderror="imageError" aria-label="放大歌单长图" />
+        </scroll-view>
+        <view class="pager" wx:if="{{pages > 1 && !renderError}}">
+          <button class="page-button {{!index ? 'muted' : ''}}" bindtap="prev" disabled="{{!index || !path || busy}}">上一张</button>
+          <text>{{index + 1}} / {{pages}}</text>
+          <button class="page-button {{index + 1 >= pages ? 'muted' : ''}}" bindtap="next" disabled="{{index + 1 >= pages || !path || busy}}">下一张</button>
+        </view>
+      </block>
+      <text wx:if="{{notice}}" class="notice" aria-live="polite">{{notice}}</text>
+      <view class="actions">
+        <button class="secondary" bindtap="close" disabled="{{busy}}">关闭</button>
+        <button wx:if="{{format === 'text'}}" class="primary" bindtap="copy" disabled="{{busy}}">复制全文</button>
+        <block wx:elif="{{renderError}}">
+          <button wx:if="{{published}}" class="secondary" bindtap="selectText">文字版</button>
+          <button class="primary" bindtap="selectImage">重新生成</button>
+        </block>
+        <button wx:elif="{{denied}}" class="primary" bindtap="settings" disabled="{{busy}}">打开相册设置</button>
+        <button wx:else class="primary {{busy || !path ? 'waiting' : ''}}" bindtap="save" loading="{{busy}}" disabled="{{busy || !path}}">{{pages > 1 ? '保存这一张' : '保存到相册'}}</button>
+      </view>
+    </block>
+  </view>
+  <canvas wx:if="{{stage === 'ready' && format === 'image'}}" type="2d" id="exportCanvas" class="canvas" aria-hidden="true"></canvas>
+</view>

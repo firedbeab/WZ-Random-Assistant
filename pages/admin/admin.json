@@ -1,6 +1,7 @@
 {
   "usingComponents": {
     "privacy-popup": "../../components/privacy-popup/privacy-popup",
+    "playlist-export": "/components/playlist-export/playlist-export",
     "app-navigation": "../../components/app-navigation/app-navigation"
   },
   "enablePullDownRefresh": true,

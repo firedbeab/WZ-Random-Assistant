@@ -1,4 +1,4 @@
-<page-meta page-style="{{appearanceStyle}} {{viewportStyle}}" />
+<page-meta page-style="{{appearanceStyle}} {{viewportStyle}} {{exportVisible ? 'overflow:hidden;' : ''}}" />
 <view class="playlist-page">
   <app-navigation back="{{true}}" />
   <view class="playlist-head">
@@ -23,7 +23,10 @@
       <text class="period-range num">{{periodRange}}</text>
       <text class="period-count num" wx:if="{{schedule && !loading}}">共 {{playlistTotal}} 首</text>
     </view>
-    <view class="copy-tip"><text>{{historical ? '长按曲目复制' : '左右滑动切换歌单'}}</text><text wx:if="{{!historical && schedule && !loading && playlistTotal > 0}}"> · 长按曲目复制</text></view>
+    <view class="copy-tip">
+      <view class="copy-help"><text>{{historical ? '长按曲目复制' : '左右滑动切换歌单'}}</text><text wx:if="{{!historical && schedule && !loading && playlistTotal > 0}}"> · 长按曲目复制</text></view>
+      <button wx:if="{{schedule && !loading && !showingCached && !loadError}}" class="export-action" bindtap="exportWeek" hover-class="text-pressed" disabled="{{revalidating}}" aria-label="导出整期歌单图片或文字">导出整期</button>
+    </view>
   </view>
   <view class="week-panel" wx:for="{{renderedWeeks}}" wx:key="*this">
   <view class="state" wx:if="{{loading}}">
@@ -70,6 +73,7 @@
   </view>
 </view>
 
+<playlist-export id="playlistExport" bind:visibility="onExportVisibility" bind:stale="onExportStale" />
 <!-- 隐私协议弹窗 -->
 <privacy-popup id="privacyPopup"></privacy-popup>
 <include src="../../templates/feedback.wxml" />

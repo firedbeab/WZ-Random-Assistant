@@ -54,6 +54,44 @@ function getSongKey(item) {
     : resolveSongKey(item && item.song_name);
 }
 
+// 两个云函数各自独立部署，首位歌手的判断由 artist-diversity.test.js 校验一致性。
+function leadArtist(singer) {
+  const credit = String(singer || '').normalize('NFKC').toLowerCase().trim()
+    .replace(/^(?:歌手|演唱|原唱)\s*:\s*/u, '');
+  const key = credit.split(/[、,;&|]|(?<!^ac)\/|\s+×\s+|\s+(?:feat\.?|ft\.?|featuring)\s+/u, 1)[0]
+    .replace(/\s+/gu, '');
+  // 缺失或通用署名不占同一歌手的名额。
+  return /^(?:未知(?:歌手)?|不详|佚名|无|暂无|群星|纯音乐|网络|原创|不明|多人|多人合唱|variousartists|unknown|网易云音乐|qq音乐|[-.?。~]+)$/u.test(key) ? '' : key;
+}
+
+// 仅为异常项目所在日选替补。原审核顺序不动，待移除项保留同曲占位，
+// 但不计入实际播出的歌手数。每个池内优先周内未满两首、不同日、隔日。
+function replacementOrder(schedule, dayIndex, pools) {
+  const artistDays = new Map();
+  for (let d = 0; d < 5; d++) {
+    const items = schedule['day' + (d + 1)];
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      const artist = leadArtist(item.singer);
+      if (!artist || item.audit_state === 'pending_remove') continue;
+      if (!artistDays.has(artist)) artistDays.set(artist, []);
+      artistDays.get(artist).push(d);
+    }
+  }
+  return pools.flatMap(pool => {
+    // 各档内保留原洗牌顺序。全都重复时仍然允许补足一个名额。
+    const ranks = Array.from({ length: 6 }, () => []);
+    for (const candidate of pool) {
+      const days = artistDays.get(leadArtist(candidate.singer)) || [];
+      const sameDay = days.includes(dayIndex);
+      const adjacent = days.some(d => Math.abs(d - dayIndex) === 1);
+      const rank = (days.length >= 2 ? 3 : 0) + (sameDay ? 2 : adjacent ? 1 : 0);
+      ranks[rank].push(candidate);
+    }
+    return ranks.flat();
+  });
+}
+
 function toScheduleItem(item) {
   const normalized = {
     submission_id: getSubmissionId(item),
@@ -453,7 +491,7 @@ exports.main = async (event, context) => {
       // 本周候选本身当然属于 currentUsers，不应用“本周已有提交”过滤。
       const validCurrent = shuffleCopy(currentCandidates.filter(c => !existingItems.has(getSongKey(c))));
       const validCarryover = shuffleCopy(filterCandidates(carryoverCandidates));
-      const orderedCandidates = validCurrent.concat(validCarryover);
+      const orderedCandidates = replacementOrder(schedule, dayIndex, [validCurrent, validCarryover]);
 
       let replacement = null;
       // 被移出排期的原提交不应继续保持 selected 状态。

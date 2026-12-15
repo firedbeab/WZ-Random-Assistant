@@ -53,10 +53,115 @@ function getSongKey(item) {
     : resolveSongKey(item && item.song_name);
 }
 
+// 两个云函数各自独立部署，首位歌手的判断由 artist-diversity.test.js 校验一致性。
+function leadArtist(singer) {
+  const credit = String(singer || '').normalize('NFKC').toLowerCase().trim()
+    .replace(/^(?:歌手|演唱|原唱)\s*:\s*/u, '');
+  const key = credit.split(/[、,;&|]|(?<!^ac)\/|\s+×\s+|\s+(?:feat\.?|ft\.?|featuring)\s+/u, 1)[0]
+    .replace(/\s+/gu, '');
+  // 缺失或通用署名不占同一歌手的名额。
+  return /^(?:未知(?:歌手)?|不详|佚名|无|暂无|群星|纯音乐|网络|原创|不明|多人|多人合唱|variousartists|unknown|网易云音乐|qq音乐|[-.?。~]+)$/u.test(key) ? '' : key;
+}
+
+const DAYS = ['day1', 'day2', 'day3', 'day4', 'day5'];
+const PER_DAY = 4;
+const WEEK_SIZE = DAYS.length * PER_DAY;
+
+// 保持四池优先级和原洗牌方向。一个池内先取全周尚未满两首的歌手，
+// 再按原随机顺序回填本池暂缓的曲目。不会为凑歌手数而提前使用低优先级池。
+function selectForWeek(pools) {
+  const selected = [];
+  const counts = new Map();
+  for (const pool of pools) {
+    const deferred = [];
+    while (pool.length && selected.length < WEEK_SIZE) {
+      const item = pool.pop();
+      const artist = leadArtist(item.singer);
+      const count = counts.get(artist) || 0;
+      if (artist && count >= 2) {
+        deferred.push(item);
+        continue;
+      }
+      if (artist) counts.set(artist, count + 1);
+      selected.push(item);
+    }
+    selected.push(...deferred.slice(0, WEEK_SIZE - selected.length));
+    if (selected.length === WEEK_SIZE) break;
+  }
+  return selected;
+}
+
+// 枚举一个歌手的曲目按天分配的数量。总代价按同日曲目对、相邻日曲目对、
+// 变更日期的曲目数依次比较。全周最多 190 对、20 首，低位的总和不会进位。
+function dayOptions(indexes, capacity) {
+  const pairBase = WEEK_SIZE * (WEEK_SIZE - 1) / 2 + 1;
+  const original = DAYS.map(() => 0);
+  for (const i of indexes) original[Math.floor(i / PER_DAY)]++;
+  const choices = [];
+  function visit(counts, left, same, adjacent, moved) {
+    const d = counts.length;
+    if (d === DAYS.length) {
+      if (!left) choices.push({ counts, cost: (same * pairBase + adjacent) * (WEEK_SIZE + 1) + moved });
+      return;
+    }
+    for (let n = 0; n <= Math.min(left, capacity[d]); n++) {
+      visit([...counts, n], left - n, same + n * (n - 1) / 2,
+        adjacent + n * (counts[d - 1] || 0), moved + Math.max(0, n - original[d]));
+    }
+  }
+  visit([], indexes.length, 0, 0, 0);
+  return choices;
+}
+
+// 只调整入选曲目的播出日期，保留每天原有数量。5 天各余 0..4 个位置，
+// 至多 5^5 种容量状态。先安排重复歌手，避免贪心填充让后面的歌手无日可分。
+function spreadByArtist(selected) {
+  const capacity = DAYS.map((_, d) => Math.max(0, Math.min(PER_DAY, selected.length - d * PER_DAY)));
+  const groups = new Map();
+  selected.forEach((item, i) => {
+    const key = leadArtist(item.singer) || item;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  });
+  if (groups.size === selected.length) {
+    return DAYS.map((_, d) => selected.slice(d * PER_DAY, (d + 1) * PER_DAY));
+  }
+  const artists = Array.from(groups.values()).sort((a, b) => b.length - a.length);
+  const choices = artists.map(indexes => dayOptions(indexes, capacity));
+  const memo = new Map();
+  function best(i, room) {
+    if (i === artists.length) return { cost: 0 };
+    const key = room.join(''); // 剩余位置总数唯一决定已处理的歌手组数
+    if (memo.has(key)) return memo.get(key);
+    let plan = null;
+    for (const { counts, cost } of choices[i]) {
+      if (counts.some((n, d) => n > room[d])) continue;
+      const next = best(i + 1, room.map((n, d) => n - counts[d]));
+      if (!plan || cost + next.cost < plan.cost) plan = { counts, cost: cost + next.cost, next };
+    }
+    memo.set(key, plan);
+    return plan;
+  }
+  const days = DAYS.map(() => []);
+  let plan = best(0, capacity);
+  for (const indexes of artists) {
+    const slots = plan.counts.slice();
+    const moved = [];
+    for (const i of indexes) {
+      const d = Math.floor(i / PER_DAY);
+      if (slots[d]) { days[d].push(i); slots[d]--; }
+      else moved.push(i);
+    }
+    slots.forEach((n, d) => days[d].push(...moved.splice(0, n)));
+    plan = plan.next;
+  }
+  return days.map(day => day.sort((a, b) => a - b).map(i => selected[i]));
+}
+
 // Fisher-Yates 洗牌算法
 function shuffle(arr) {
   let m = arr.length, t, i;
-  while (m) {
+  while (m > 1) {
     i = crypto.randomInt(m--);
     t = arr[m]; arr[m] = arr[i]; arr[i] = t;
   }
@@ -64,14 +169,14 @@ function shuffle(arr) {
 }
 
 // 排期会被小程序前端读取，只保存展示和后续审核真正需要的字段。
-function toScheduleItem(submission) {
+function toScheduleItem(submission, historySet) {
   return {
     submission_id: submission._id,
     song_name: submission.song_name,
     song_key: getSongKey(submission),
     singer: submission.singer,
     special_note: submission.special_note || '',
-    is_repeat: false,
+    is_repeat: historySet.has(getSongKey(submission)),
     source_week_key: submission.week_key || ''
   };
 }
@@ -348,23 +453,13 @@ exports.main = async (event, context) => {
     ].map(pool => shuffle([...pool]));
     console.log(`[抽取] 当周:${allRequests.length} | 历史候选:${eligibleCarryover.length} | 四级池:${pools.map(p => p.length).join('/')}`);
 
-    // 5. 填充 5天 × 4项 = 20个位置
-    const schedule = { day1: [], day2: [], day3: [], day4: [], day5: [] };
-    const days = ['day1','day2','day3','day4','day5'];
-    const selectedIds = [];
-
-    for (const day of days) {
-      for (let i = 0; i < 4; i++) {
-        const activePool = pools.find(pool => pool.length > 0);
-        const item = activePool ? activePool.pop() : null;
-        if (!item) break;
-
-        const scheduleItem = toScheduleItem(item);
-        scheduleItem.is_repeat = historySet.has(getSongKey(item));
-        schedule[day].push(scheduleItem);
-        selectedIds.push(item._id);
-      }
-    }
+    // 5. 先定入选名单，再将同一歌手尽量分到不相邻的日期。
+    const selected = selectForWeek(pools);
+    const selectedIds = selected.map(item => item._id);
+    const schedule = {};
+    spreadByArtist(selected).forEach((items, d) => {
+      schedule[DAYS[d]] = items.map(item => toScheduleItem(item, historySet));
+    });
 
     if (selectedIds.length === 0) return { success: false, message: '无有效项目可抽取' };
 

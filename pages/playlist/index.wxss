@@ -24,7 +24,11 @@
 .period-meta { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin-top: var(--space-5); }
 .period-range { color: var(--text-1); font-size: var(--font-lg); font-weight: 600; line-height: 1.5; }
 .period-count { flex: none; color: var(--text-2); font-size: var(--font-sm); }
-.copy-tip { display: block; margin-top: 20rpx; color: var(--text-3); font-size: 22rpx; line-height: 1.6; }
+.copy-tip { display: flex; align-items: center; gap: 12rpx; margin-top: 20rpx; color: var(--text-3); font-size: 22rpx; line-height: 1.6; }
+.copy-help { flex: 1; min-width: 0; }
+.export-action { flex: none; min-width: 118rpx; min-height: 84rpx; margin: -24rpx -8rpx -24rpx 0; padding: 0 8rpx; color: var(--accent); background: transparent; font-size: 26rpx; font-weight: 600; line-height: 84rpx; }
+.export-action::after { border: 0; }
+.export-action[disabled] { color: var(--text-3); }
 .schedule-card { margin: 0 var(--space-5); padding: 0 var(--space-5) var(--space-6); background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .day-section { padding-top: var(--space-6); }
 .day-header { display: flex; align-items: center; gap: 20rpx; margin-bottom: var(--space-3); }

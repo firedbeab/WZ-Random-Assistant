@@ -23,6 +23,7 @@ const playlistSwipe = createTabSwipe({
 Page(theme.page(feedback.notifications({
   data: {
     isTestMode: isTestMode(),
+    exportVisible: false,
     schedule: null,
     loading: true,
     loadError: false,
@@ -91,6 +92,7 @@ Page(theme.page(feedback.notifications({
   },
 
   onPullDownRefresh() {
+    if (this.data.exportVisible) return wx.stopPullDownRefresh();
     this.setData({likesEpoch:Date.now()});
     this.loadWeekPlaylist(this.data.activeTab, true)
       .then(() => wx.stopPullDownRefresh());
@@ -119,7 +121,7 @@ Page(theme.page(feedback.notifications({
 
   // 点击和滑动复用同一读取路径，保留缓存校验及迟到响应保护。
   selectWeek(value) {
-    if(this._historyWeek)return;
+    if(this._historyWeek || this.data.exportVisible)return;
     if (!Number.isInteger(value) || value < 0 || value >= this.data.tabs.length || value === this.data.activeTab) return;
     // 只渲染选中期次；换 key 重启单段淡入，避免原生多步动画停在透明状态。
     this.setData({ activeTab: value, renderedWeeks: [value], ...this.tabIndicatorPatch(value) });
@@ -147,6 +149,7 @@ Page(theme.page(feedback.notifications({
   async loadWeekPlaylist(offset, forceRefresh) {
     if (this._playlistUnloaded) return;
     const weekKey = this.getWeekKeyByOffset(offset);
+    this._displayScope = isTestMode();
     const cacheKey = storageKey(`schedule_cache_${weekKey}`);
     const requestId = this._playlistRequestId = this._scheduleRequestSequence = (this._scheduleRequestSequence || 0) + 1;
     this._weekRequests = this._weekRequests || {};
@@ -234,6 +237,26 @@ Page(theme.page(feedback.notifications({
         if (!this.data.loadError) this._prefetchTask = this.prefetchOtherWeeks(offset);
       }
     }
+  },
+
+  onExportVisibility(e) {
+    if (!this._playlistUnloaded) this.setData({ exportVisible: e.detail.visible });
+  },
+
+  onExportStale() {
+    if (!this._playlistUnloaded) this.retryLoad();
+  },
+
+  exportWeek() {
+    this.onPlaylistTouchCancel();
+    const { schedule, loading, showingCached, loadError, revalidating, exportVisible } = this.data;
+    if (!schedule || loading || showingCached || loadError || revalidating || exportVisible) return;
+    if (this._displayScope !== isTestMode()) return this.retryLoad();
+    // 使用当前展示的期次，跨过周日零点也不改用新的周次。
+    this.selectComponent('#playlistExport').open({
+      weekKey: schedule.week_key, scheduleId: schedule._id,
+      revision: Number(schedule.revision) || 1, testMode: this._displayScope
+    });
   },
 
   // 长按复制内容信息

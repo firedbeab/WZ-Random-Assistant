@@ -97,6 +97,7 @@ Page(theme.page(feedback.page({
     showAuditTips: false,
     showPublishNote: false,
     showPublishDrawer: false,
+    exportVisible: false,
     publishNoteValid: false,
     publishDayCount: 0,
     publishError: '',
@@ -166,7 +167,7 @@ Page(theme.page(feedback.page({
 
   // 下拉刷新：任何页面状态不对时，管理员可以自己拉一下，不必退出重进。
   async onPullDownRefresh() {
-    if (this.data.batchRemoving || this.data.publishing) { wx.stopPullDownRefresh(); return; }
+    if (this.data.batchRemoving || this.data.publishing || this.data.exportVisible) { wx.stopPullDownRefresh(); return; }
     await this.loadPlaylist(false);
     if (!feedback.isLive(this)) return;
     if (this.data.currentTab === 'codes') await this.loadCodeList({ force: true });
@@ -177,6 +178,7 @@ Page(theme.page(feedback.page({
   },
 
   onShow() {
+    this._adminHidden = false;
     const currentTestMode = isTestMode();
     const canSwitch = isEnvSwitchSupported();
     if (currentTestMode !== this.data.isTestMode || canSwitch !== this.data.canSwitchTestMode) {
@@ -186,6 +188,8 @@ Page(theme.page(feedback.page({
       this.loadHelpArticles(false);
     }
   },
+
+  onHide() { this._adminHidden = true; },
 
   async onToggleRuntimeEnv() {
     if (!this.data.isSuperAdmin || !isEnvSwitchSupported() || typeof setTestMode !== 'function') return;
@@ -469,6 +473,11 @@ Page(theme.page(feedback.page({
   },
 
   async loadPlaylist(showLoading = true) {
+    if (this.data.publishing) return;
+    // 发布成功或重新加载后，旧的待审核响应不能把已发布的排期放回列表。
+    const read = { showLoading: showLoading || !!(this._pendingPlaylistRead && this._pendingPlaylistRead.showLoading) };
+    this._pendingPlaylistRead = read;
+    const current = () => this._pendingPlaylistRead === read && feedback.isLive(this);
     this.setData({ auditLoading: true, auditError: '' });
     if (showLoading) feedback.showLoading(this, { title: '加载中' });
     try {
@@ -476,6 +485,7 @@ Page(theme.page(feedback.page({
         name: 'adminAuditPlaylist',
         data: { action: 'getPending' }
       });
+      if (!current()) return;
       if (res.result.success) {
         const schedule = res.result.data;
         if (!schedule) {
@@ -516,11 +526,15 @@ Page(theme.page(feedback.page({
         toastLater(this, { title: res.result.message, icon: 'none' });
       }
     } catch (err) {
+      if (!current()) return;
       this.setData({ auditError: '请检查网络后重新加载' });
       console.warn('加载排期失败');
     } finally {
-      this.setData({ auditLoading: false });
-      if (showLoading) feedback.hideLoading(this);
+      if (current()) {
+        this._pendingPlaylistRead = null;
+        this.setData({ auditLoading: false });
+        if (read.showLoading) feedback.hideLoading(this);
+      }
     }
   },
 
@@ -746,11 +760,15 @@ Page(theme.page(feedback.page({
     }
   },
 
+  onExportVisibility(e) {
+    if (feedback.isLive(this)) this.setData({ exportVisible: !!e.detail.visible });
+  },
+
   onPublish() {
     if (this.data.scheduleConflict) { this.notifyScheduleConflict(); return; }
     const { schedule, note, dayCounts } = this.data;
     if (!schedule || this.data.publishing) return;
-    this._publishSnapshot = { id: schedule._id, revision: schedule.revision };
+    this._publishSnapshot = { id: schedule._id, revision: schedule.revision, testMode: this.data.isTestMode };
     this.setData({ showPublishDrawer: true, publishNoteValid: !!note.trim(), publishError: '',
       publishDayCount: dayCounts.filter(day => day.active > 0).length });
   },
@@ -764,22 +782,47 @@ Page(theme.page(feedback.page({
     if (!activeSongCount && !note.trim()) { this.setData({ publishError: '没有曲目时，请填写本期说明。' }); return; }
     if (note.length > 100) { this.setData({ publishError: '发布说明最多100字。' }); return; }
     if (!this.checkScheduleSnapshot(this._publishSnapshot)) return;
-    this.setData({ publishing: true, publishError: '' });
+    const { testMode } = this._publishSnapshot;
+    if (testMode !== isTestMode()) { this.notifyScheduleConflict(); return; }
+    const published = { weekKey: schedule.week_key, scheduleId: schedule._id, count: activeSongCount, testMode };
+    if (this._pendingPlaylistRead && this._pendingPlaylistRead.showLoading) feedback.hideLoading(this);
+    this._pendingPlaylistRead = null;
+    this.setData({ publishing: true, publishError: '', auditLoading: false });
     try {
       const ret = await cloudCall({ name: 'adminAuditPlaylist', data: {
         action: 'publish', playlistId: schedule._id, note, revision: schedule.revision
       } });
-      if (ret.result.success) {
-        this.setData({ schedule: null, activeSongCount: 0, showPublishDrawer: false });
-        toastLater(this, { title: '发布成功', icon: 'success' });
-      } else {
+      if (!feedback.isLive(this)) return;
+      if (!ret.result.success) {
         const message = ret.result.message || '发布失败，请重试';
         if (this.handleScheduleError(message)) return;
         this.setData({ publishError: message });
+        return;
       }
     } catch (err) {
-      if (!this.handleScheduleError(err)) this.setData({ publishError: '网络异常，发布未确认，请稍后重试。' });
-    } finally { this.setData({ publishing: false }); }
+      if (feedback.isLive(this) && !this.handleScheduleError(err)) this.setData({ publishError: '网络异常，发布未确认，请稍后重试。' });
+      return;
+    } finally { if (feedback.isLive(this)) this.setData({ publishing: false }); }
+
+    // 发布已经完成。导出只使用这一期的公开数据，导出失败不能引导管理员再次发布。
+    this._publishSnapshot = null;
+    this.setData({ schedule: null, scheduleWeekKey: '', activeSongCount: 0, pendingRemovalCount: 0,
+      dayCounts: [], note: '', batchResultMessage: '', showPublishDrawer: false });
+    if (this._adminHidden || this.data.currentTab !== 'audit' || testMode !== isTestMode()) return;
+    if (!activeSongCount) {
+      feedback.showToast(this, { title: '本期说明已发布', icon: 'success' });
+      return;
+    }
+    try {
+      const exporter = this.selectComponent && this.selectComponent('#playlistExport');
+      if (exporter && published.weekKey) {
+        await exporter.afterPublish(published);
+        return;
+      }
+    } catch (_) { /* 导出组件暂不可用，保留歌单页入口。 */ }
+    if (!this._adminHidden && feedback.isLive(this)) {
+      feedback.showToast(this, { title: '歌单已发布，可到歌单页导出', icon: 'success' });
+    }
   },
 
   // ========== 特殊备注弹窗 ==========
