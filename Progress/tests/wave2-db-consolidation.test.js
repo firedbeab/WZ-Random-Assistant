@@ -17,6 +17,11 @@ function loadGetUserInfo(options = {}) {
     schedules: options.schedules ? options.schedules.slice() : [],
     submissions: options.submissions ? options.submissions.slice() : [],
     polls: options.polls ? options.polls.slice() : [],
+    feedbacks: options.feedbacks ? options.feedbacks.slice() : [],
+    weeklyCodes: options.weeklyCodes ? options.weeklyCodes.slice() : [],
+    queriedPendingFeedback: 0,
+    queriedPendingSchedule: 0,
+    queriedWeeklyCodes: 0,
     counters: new Map(Object.entries(options.counters || {})),
     channelOverride: options.channelOverride || null,
     failSchedules: Boolean(options.failSchedules),
@@ -27,13 +32,15 @@ function loadGetUserInfo(options = {}) {
     if (v && Array.isArray(v.__in)) return v.__in.includes(row[k]);
     if (v && Object.prototype.hasOwnProperty.call(v, '__neq')) return row[k] !== v.__neq;
     if (v && Object.prototype.hasOwnProperty.call(v, '__gt')) return row[k] > v.__gt;
+    if (v && Object.prototype.hasOwnProperty.call(v, '__gte')) return row[k] >= v.__gte;
     return row[k] === v;
   });
   const db = {
     command: {
       in: values => ({ __in: values }),
       neq: val => ({ __neq: val }),
-      gt: val => ({ __gt: val })
+      gt: val => ({ __gt: val }),
+      gte: val => ({ __gte: val })
     },
     serverDate: () => ({ __serverDate: true }),
     collection(name) {
@@ -63,6 +70,7 @@ function loadGetUserInfo(options = {}) {
             return { data: state.subscriptions.filter(row => matches(row, query)) };
           }
           if (name.endsWith('schedules')) {
+            if (query && query.status === 'pending') state.queriedPendingSchedule += 1;
             if (state.failSchedules) throw new Error('schedule query failed');
             return { data: state.schedules.filter(row => matches(row, query)) };
           }
@@ -76,6 +84,14 @@ function loadGetUserInfo(options = {}) {
           }
           if (name.endsWith('feedback_polls')) {
             return { data: state.polls.filter(row => matches(row, query)).sort((a, b) => (b.created_at || 0) - (a.created_at || 0)) };
+          }
+          if (name.endsWith('user_feedback')) {
+            if (query && query.status === 'received') state.queriedPendingFeedback += 1;
+            return { data: state.feedbacks.filter(row => matches(row, query)) };
+          }
+          if (name.endsWith('weekly_codes')) {
+            state.queriedWeeklyCodes += 1;
+            return { data: state.weeklyCodes.filter(row => matches(row, query)).sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()) };
           }
           return { data: [] };
         },
@@ -363,4 +379,63 @@ test('首页 onLoad / onShow / onPullDownRefresh 仅发起 1 次 getHomeSnapshot
   calls.length = 0;
   await page.onPullDownRefresh();
   assert.equal(calls.length, 1, '下拉刷新应只发出 1 次 cloudCall');
+});
+
+test('getUserInfo.getHomeSnapshot 与默认动作：统计未读非空回复，仅超管探测待处理反馈', async () => {
+  const stu = loadGetUserInfo({
+    openid: 'stu-fb',
+    roles: { 'stu-fb': 'user' },
+    feedbacks: [
+      { _id: 'f1', owner: 'stu-fb', reply: '已安排下周播', reply_version: 2, read_reply_version: 1, status: 'done' },
+      { _id: 'f2', owner: 'stu-fb', reply: '收到', reply_version: 1, read_reply_version: 1, status: 'done' },
+      { _id: 'f3', owner: 'stu-fb', reply: '   ', reply_version: 1, read_reply_version: 0, status: 'handling' },
+      { _id: 'f4', owner: 'other-user', reply: '别人的回复', reply_version: 1, read_reply_version: 0, status: 'received' }
+    ]
+  });
+  const stuSnap = await stu.main({ action: 'getHomeSnapshot', weekKey: '2026-12-13', latestScheduleWeekKey: '2026-12-06' });
+  assert.equal(stuSnap.success, true);
+  assert.equal(stuSnap.data.unreadFeedbackReplyCount, 1);
+  assert.equal(stuSnap.data.hasPendingFeedback, false);
+  assert.equal(stuSnap.data.hasPendingSchedule, false);
+  assert.equal(stuSnap.data.latestWeeklyCodeAt, 0);
+  assert.equal(stu.state.queriedPendingFeedback, 0, '普通用户不应额外查询待处理反馈');
+  assert.equal(stu.state.queriedPendingSchedule, 0, '普通用户不应额外查询待审排期');
+  assert.equal(stu.state.queriedWeeklyCodes, 0, '普通用户不应额外查询验证码');
+
+  const normalAdmin = loadGetUserInfo({
+    openid: 'admin-1',
+    roles: { 'admin-1': 'admin' },
+    schedules: [{ _id: 'sch-pending', week_key: '2026-12-20', status: 'pending' }],
+    weeklyCodes: [
+      { _id: 'c1', expire_date: '2099-01-01', created_at: new Date('2026-12-18T02:00:00Z') },
+      { _id: 'c2', expire_date: '2020-01-01', created_at: new Date('2026-12-19T02:00:00Z') }
+    ],
+    feedbacks: [{ _id: 'f5', owner: 'stu-1', status: 'received', reply: '', reply_version: 0, read_reply_version: 0 }]
+  });
+  const admSnap = await normalAdmin.main({ action: 'getHomeSnapshot', weekKey: '2026-12-13', latestScheduleWeekKey: '2026-12-06' });
+  assert.equal(admSnap.data.hasPendingSchedule, true);
+  assert.equal(admSnap.data.latestWeeklyCodeAt, Date.parse('2026-12-18T02:00:00Z'));
+  assert.equal(admSnap.data.hasPendingFeedback, false);
+  assert.equal(normalAdmin.state.queriedPendingFeedback, 0, '普通管理员不应查询待处理反馈');
+
+  const superAdmin = loadGetUserInfo({
+    openid: 'super-fb',
+    roles: { 'super-fb': 'superadmin' },
+    schedules: [{ _id: 'sch-pending', week_key: '2026-12-20', status: 'pending' }],
+    weeklyCodes: [{ _id: 'c1', expire_date: '2099-01-01', created_at: Date.parse('2026-12-18T03:00:00Z') }],
+    feedbacks: [
+      { _id: 'f5', owner: 'stu-1', status: 'received', reply: '', reply_version: 0, read_reply_version: 0 }
+    ]
+  });
+  const saSnap = await superAdmin.main({ action: 'getHomeSnapshot', weekKey: '2026-12-13', latestScheduleWeekKey: '2026-12-06' });
+  assert.equal(saSnap.data.hasPendingSchedule, true);
+  assert.equal(saSnap.data.latestWeeklyCodeAt, Date.parse('2026-12-18T03:00:00Z'));
+  assert.equal(saSnap.data.hasPendingFeedback, true);
+  assert.equal(superAdmin.state.queriedPendingFeedback, 1);
+
+  const saInfo = await superAdmin.main({});
+  assert.equal(saInfo.success, true);
+  assert.equal(saInfo.data.hasPendingSchedule, true);
+  assert.equal(saInfo.data.latestWeeklyCodeAt, Date.parse('2026-12-18T03:00:00Z'));
+  assert.equal(saInfo.data.hasPendingFeedback, true);
 });

@@ -33,12 +33,16 @@ test('下次开放跨周、跨年、开放前及强制关闭文案', () => {
   assert.equal(presentation.nextOpenText(bj('2026-12-31T09:00:00')), '1 月 1 日 周五 20:00');
   assert.equal(presentation.nextOpenText(bj('2026-10-26T09:00:00'), true), '通道暂时关闭，恢复时间待定');
 });
-test('剩余时间在最后一分钟准确，不在窗口内伪造倒计时', () => {
+test('剩余时间进入最后一小时前不显示分钟，超过24小时按天和小时展示', () => {
   assert.equal(presentation.hoursLeftText(bj('2026-10-23T19:59:00')), '');
-  assert.equal(presentation.hoursLeftText(bj('2026-10-23T20:00:00')), '还剩 48 小时');
-  assert.equal(presentation.hoursLeftText(bj('2026-10-24T20:00:00')), '还剩 24 小时');
+  assert.equal(presentation.hoursLeftText(bj('2026-10-23T20:00:00')), '还剩 2 天');
+  assert.equal(presentation.hoursLeftText(bj('2026-10-23T20:30:00')), '还剩 1 天 23 小时');
+  assert.equal(presentation.hoursLeftText(bj('2026-10-24T20:00:00')), '还剩 1 天');
+  assert.equal(presentation.hoursLeftText(bj('2026-10-24T20:30:00')), '还剩 23 小时');
   assert.equal(presentation.hoursLeftText(bj('2026-10-25T00:00:00')), '还剩 20 小时');
   assert.equal(presentation.hoursLeftText(bj('2026-10-25T08:00:00')), '还剩 12 小时');
+  assert.equal(presentation.hoursLeftText(bj('2026-10-25T18:59:00')), '还剩 1 小时');
+  assert.equal(presentation.hoursLeftText(bj('2026-10-25T19:01:00')), '还剩 59 分钟');
   assert.equal(presentation.hoursLeftText(bj('2026-10-25T19:59:00')), '还剩 1 分钟');
   assert.equal(presentation.hoursLeftText(bj('2026-10-25T20:00:00')), '');
   assert.equal(presentation.hoursLeftText(bj('2026-10-26T10:00:00')), '');

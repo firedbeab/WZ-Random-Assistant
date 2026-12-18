@@ -21,17 +21,31 @@ const feedbackTabSwipe = createTabSwipe({
 Page(theme.page(feedback.page({
   data: { appVersion: APP_VERSION, tab: 'feedback', categories: ['使用问题', '功能建议', '其他'], category: '使用问题', content: '',
     version: APP_VERSION, isTestMode: isTestMode(), entries: [], polls: [], loading: true, error: '', hasMore: false, offset: 0,
-    sheet: '', sheetClosing: false, dirty: false, busy: false, detail: null, endedExpanded:false, activePolls:[], endedPolls:[] },
+    sheet: '', sheetClosing: false, dirty: false, busy: false, detail: null, endedExpanded:false, activePolls:[], endedPolls:[],
+    hasUnreadReply: false, hasUnseenPoll: false },
   ...community.sheetMethods,
   onLoad() {
     this._alive = true;
     this._requestId = community.requestId();
     this._voteTrack = new Map();
-    if (typeof pollBadge.hasUnseenPoll === 'function' && pollBadge.hasUnseenPoll()) {
-      this.setData({ tab: 'polls' });
+    const hasReply = typeof pollBadge.hasUnreadFeedbackReply === 'function' && pollBadge.hasUnreadFeedbackReply();
+    const hasPoll = typeof pollBadge.hasUnseenPoll === 'function' && pollBadge.hasUnseenPoll();
+    if (!hasReply && hasPoll) {
+      this.setData({ tab: 'polls', hasUnreadReply: false, hasUnseenPoll: false });
       pollBadge.markPollsSeen();
+    } else {
+      this.setData({ hasUnreadReply: hasReply, hasUnseenPoll: hasPoll });
     }
     this.load();
+  },
+  onShow() {
+    const hasReply = typeof pollBadge.hasUnreadFeedbackReply === 'function' && pollBadge.hasUnreadFeedbackReply();
+    const hasPoll = this.data.tab === 'polls'
+      ? false
+      : (typeof pollBadge.hasUnseenPoll === 'function' && pollBadge.hasUnseenPoll());
+    if (hasReply !== this.data.hasUnreadReply || hasPoll !== this.data.hasUnseenPoll) {
+      this.setData({ hasUnreadReply: hasReply, hasUnseenPoll: hasPoll });
+    }
   },
   onUnload() {
     this._alive = false;
@@ -52,7 +66,7 @@ Page(theme.page(feedback.page({
     const tab = e.currentTarget.dataset.tab;
     if (this.data.busy || !['feedback', 'polls'].includes(tab) || tab === this.data.tab) return;
     if (tab === 'polls' && typeof pollBadge.markPollsSeen === 'function') pollBadge.markPollsSeen();
-    this.setData({ tab, error: '', hasMore: false, offset: 0 });
+    this.setData({ tab, error: '', hasMore: false, offset: 0, ...(tab === 'polls' ? { hasUnseenPoll: false } : {}) });
     this.load();
   },
   goHistory() { wx.navigateTo({ url: '/pages/feedback/history' }); },

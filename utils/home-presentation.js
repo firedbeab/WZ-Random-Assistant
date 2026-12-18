@@ -22,7 +22,14 @@ function hoursLeftText(bjTime) {
   const daysToSunday = (7 - bjTime.getUTCDay()) % 7;
   const minutes = bjTime.getUTCHours() * 60 + bjTime.getUTCMinutes();
   const left = daysToSunday * 24 * 60 + 20 * 60 - minutes;
-  return left < 60 ? `还剩 ${left} 分钟` : `还剩 ${Math.floor(left / 60)} 小时${left % 60 ? ` ${left % 60} 分钟` : ''}`;
+  if (left < 60) return `还剩 ${left} 分钟`;
+  const totalHours = Math.floor(left / 60);
+  if (totalHours >= 24) {
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    return hours > 0 ? `还剩 ${days} 天 ${hours} 小时` : `还剩 ${days} 天`;
+  }
+  return `还剩 ${totalHours} 小时`;
 }
 
 function schedulePreview(schedule) {

@@ -119,6 +119,92 @@ function checkClientErrorRateLimit(key, userKey, now = Date.now()) {
   return false;
 }
 
+async function queryUnreadFeedbackReplyCount(feedbackCollection, openid) {
+  try {
+    const res = await db.collection(feedbackCollection)
+      .where({ owner: openid, reply_version: _.gt(0) })
+      .field({ reply: true, reply_version: true, read_reply_version: true })
+      .limit(50)
+      .get();
+    const rows = Array.isArray(res && res.data) ? res.data : [];
+    return rows.reduce((count, item) => {
+      const reply = item && typeof item.reply === 'string' ? item.reply.trim() : '';
+      const replyVer = Number(item && item.reply_version) || 0;
+      const readVer = Number(item && item.read_reply_version) || 0;
+      return reply && replyVer > readVer ? count + 1 : count;
+    }, 0);
+  } catch (_) {
+    return 0;
+  }
+}
+
+async function queryHasPendingFeedback(feedbackCollection) {
+  try {
+    const res = await db.collection(feedbackCollection)
+      .where({ status: 'received' })
+      .field({ _id: true })
+      .limit(1)
+      .get();
+    return Array.isArray(res && res.data) && res.data.length > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+function toTimestampMs(value) {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+  }
+  return 0;
+}
+
+async function queryHasPendingSchedule(schedulesCollection) {
+  try {
+    const res = await db.collection(schedulesCollection)
+      .where({ status: 'pending' })
+      .field({ _id: true })
+      .limit(1)
+      .get();
+    return Array.isArray(res && res.data) && res.data.length > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function queryLatestWeeklyCodeAt(codesCollection, todayStr) {
+  try {
+    const res = await db.collection(codesCollection)
+      .where({ expire_date: _.gte(todayStr) })
+      .orderBy('created_at', 'desc')
+      .field({ _id: true, created_at: true })
+      .limit(1)
+      .get();
+    const row = res && Array.isArray(res.data) ? res.data[0] : null;
+    return row ? toTimestampMs(row.created_at) : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+async function queryAdminBadges(role, bjTime, schedulesCollection, codesCollection, feedbackCollection) {
+  if (role !== 'admin' && role !== 'superadmin') {
+    return { hasPendingSchedule: false, latestWeeklyCodeAt: 0, hasPendingFeedback: false };
+  }
+  const todayStr = bjTime.toISOString().split('T')[0];
+  const [hasPendingSchedule, latestWeeklyCodeAt, hasPendingFeedback] = await Promise.all([
+    queryHasPendingSchedule(schedulesCollection),
+    queryLatestWeeklyCodeAt(codesCollection, todayStr),
+    role === 'superadmin' ? queryHasPendingFeedback(feedbackCollection) : Promise.resolve(false)
+  ]);
+  return { hasPendingSchedule, latestWeeklyCodeAt, hasPendingFeedback };
+}
+
 exports.main = async (event = {}, context) => {
   const { OPENID } = cloud.getWXContext();
   const scope = createDataScope(event);
@@ -130,6 +216,8 @@ exports.main = async (event = {}, context) => {
   const subscriptionsCollection = scope.collection('message_subscriptions');
   const eventsCollection = scope.collection('system_events');
   const pollsCollection = scope.collection('feedback_polls');
+  const feedbackCollection = scope.collection('user_feedback');
+  const codesCollection = scope.collection('weekly_codes');
 
   if (!OPENID) return { success: false, code: 'UNAUTHENTICATED', message: '无法确认用户身份' };
 
@@ -352,8 +440,8 @@ exports.main = async (event = {}, context) => {
         ? { week_key: scheduleKeys[0], status: 'published' }
         : { week_key: _.in(scheduleKeys), status: 'published' };
 
-      // 六路纯只读查询（无事务、无锁）内网并行，将首页网络往返压减为 1 次。
-      const [userRes, overrideRes, scheduleRes, mySubmissionRes, counterRes, latestActivePollAt] = await Promise.all([
+      // 七路纯只读查询（无事务、无锁）内网并行，将首页网络往返压减为 1 次。
+      const [userRes, overrideRes, scheduleRes, mySubmissionRes, counterRes, latestActivePollAt, unreadFeedbackReplyCount] = await Promise.all([
         resolveUserRecord(usersCollection, OPENID, scope, testSuperadmin),
         db.collection(configsCollection).doc('channel_override').get().catch(() => null),
         db.collection(schedulesCollection).where(scheduleWhere).limit(2).get()
@@ -383,12 +471,26 @@ exports.main = async (event = {}, context) => {
             const row = res.data && res.data[0];
             return row && typeof row.created_at === 'number' ? row.created_at : 0;
           })
-          .catch(() => 0)
+          .catch(() => 0),
+        queryUnreadFeedbackReplyCount(feedbackCollection, OPENID)
       ]);
 
+      const adminBadges = await queryAdminBadges(
+        userRes.userData && userRes.userData.role,
+        bjTime,
+        schedulesCollection,
+        codesCollection,
+        feedbackCollection
+      );
       const channelForceOpen = !!(overrideRes && overrideRes.data && overrideRes.data.forceOpen === true);
       const channelForceClose = !!(overrideRes && overrideRes.data && overrideRes.data.forceClose === true);
-      const userData = Object.assign({}, userRes.userData, { channelForceOpen, channelForceClose });
+      const userData = Object.assign({}, userRes.userData, {
+        channelForceOpen,
+        channelForceClose,
+        hasPendingSchedule: adminBadges.hasPendingSchedule,
+        latestWeeklyCodeAt: adminBadges.latestWeeklyCodeAt,
+        hasPendingFeedback: adminBadges.hasPendingFeedback
+      });
       const channelOpen = !channelForceClose && (isRegularOpenBj(bjTime) || channelForceOpen);
       const targetScheduleKey = channelOpen ? currentWeekKey : latestWeekKey;
       const publishedSchedule = scheduleRes.ok
@@ -404,7 +506,11 @@ exports.main = async (event = {}, context) => {
           mySubmission: mySubmissionRes.ok ? mySubmissionRes.row : null,
           submissionLoadFailed: !mySubmissionRes.ok,
           submitCount: counterRes,
-          latestActivePollAt
+          latestActivePollAt,
+          unreadFeedbackReplyCount,
+          hasPendingSchedule: adminBadges.hasPendingSchedule,
+          latestWeeklyCodeAt: adminBadges.latestWeeklyCodeAt,
+          hasPendingFeedback: adminBadges.hasPendingFeedback
         }
       };
     }
@@ -415,10 +521,23 @@ exports.main = async (event = {}, context) => {
       db.collection(configsCollection).doc('channel_override').get().catch(() => null)
     ]);
 
+    const adminBadges = await queryAdminBadges(
+      userRes.userData && userRes.userData.role,
+      new Date(Date.now() + 8 * 60 * 60 * 1000),
+      schedulesCollection,
+      codesCollection,
+      feedbackCollection
+    );
     // configs 集合或 channel_override 文档不存在 → 通道未强制
     const channelForceOpen = !!(overrideRes && overrideRes.data && overrideRes.data.forceOpen === true);
     const channelForceClose = !!(overrideRes && overrideRes.data && overrideRes.data.forceClose === true);
-    const userData = Object.assign({}, userRes.userData, { channelForceOpen, channelForceClose });
+    const userData = Object.assign({}, userRes.userData, {
+      channelForceOpen,
+      channelForceClose,
+      hasPendingSchedule: adminBadges.hasPendingSchedule,
+      latestWeeklyCodeAt: adminBadges.latestWeeklyCodeAt,
+      hasPendingFeedback: adminBadges.hasPendingFeedback
+    });
     return {
       success: true,
       data: userData,

@@ -3,6 +3,7 @@ const feedback = require('../../utils/admin-feedback');
 const community = require('../../utils/community');
 const { isTestMode } = require('../../utils/runtime');
 const { createTabSwipe } = require('../../utils/tab-swipe');
+const pollBadge = require('../../utils/poll-badge');
 const adminFeedbackSwipe = createTabSwipe({
   stateKey: '_tabTouch',
   canStart() {
@@ -52,7 +53,13 @@ Page(theme.page(feedback.page({
       const result = await community.api(tab === 'feedback' ? 'adminList' : 'adminListPolls', { offset: more ? this.data.offset : 0, status: this.data.status, userKey: this.data.userKey });
       if (!this._alive || seq !== this._seq) return;
       const items = result.items.map(tab === 'feedback' ? community.feedbackView : community.pollView), combined = more ? this.data[field].concat(items) : items;
-      this.setData({ allowed: true, [field]: [...new Map(combined.map(item => [item._id, item])).values()], hasMore: result.hasMore, offset: result.offset });
+      const deduped = [...new Map(combined.map(item => [item._id, item])).values()];
+      this.setData({ allowed: true, [field]: deduped, hasMore: result.hasMore, offset: result.offset });
+      if (tab === 'feedback' && !this.data.userKey && (!this.data.status || this.data.status === 'received') && typeof pollBadge.syncAdminPendingFeedback === 'function') {
+        const hasReceived = deduped.some(item => item.status === 'received');
+        if (hasReceived) pollBadge.syncAdminPendingFeedback(true);
+        else if (!result.hasMore) pollBadge.syncAdminPendingFeedback(false);
+      }
     } catch (e) { if (this._alive && seq === this._seq) this.setData({ error: e.message, ...(e.code === 'FORBIDDEN' || e.code === 'TEST_ACCESS_DENIED' ? { allowed: false, entries: [], polls: [] } : {}) }); }
     finally { if (this._alive && seq === this._seq) this.setData({ loading: false }); }
   },

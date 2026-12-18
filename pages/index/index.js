@@ -56,6 +56,9 @@ Page(theme.page(feedback.notifications({
     schedulePublished: false,
     totalSubmissions: 0, // 本周总提交次数
     hasUnseenPoll: false,
+    hasUserNotice: false,
+    hasAdminPendingFeedback: false,
+    hasAdminNotice: false,
     shareDrawerVisible: false,
     shareDrawerClosing: false,
     shareStep: 'input',
@@ -336,6 +339,29 @@ Page(theme.page(feedback.notifications({
           pollBadge.syncLatestActivePollAt(snap.latestActivePollAt || 0);
           patch.hasUnseenPoll = pollBadge.hasUnseenPoll();
         }
+        if (typeof pollBadge.syncUnreadFeedbackReplyCount === 'function') {
+          pollBadge.syncUnreadFeedbackReplyCount(snap.unreadFeedbackReplyCount || 0);
+        }
+        const isAdminRole = userInfo.role === 'admin' || userInfo.role === 'superadmin';
+        const isSuperRole = userInfo.role === 'superadmin';
+        if (typeof pollBadge.syncAdminPendingSchedule === 'function') {
+          pollBadge.syncAdminPendingSchedule(isAdminRole && Boolean(snap.hasPendingSchedule));
+        }
+        if (typeof pollBadge.syncLatestWeeklyCodeAt === 'function') {
+          pollBadge.syncLatestWeeklyCodeAt(isAdminRole ? (snap.latestWeeklyCodeAt || 0) : 0);
+        }
+        if (typeof pollBadge.syncAdminPendingFeedback === 'function') {
+          pollBadge.syncAdminPendingFeedback(isSuperRole && Boolean(snap.hasPendingFeedback));
+        }
+        patch.hasUserNotice = typeof pollBadge.hasUserNotice === 'function' ? pollBadge.hasUserNotice() : Boolean(patch.hasUnseenPoll);
+        patch.hasAdminPendingFeedback = isSuperRole && (
+          typeof pollBadge.hasAdminPendingFeedback === 'function'
+            ? pollBadge.hasAdminPendingFeedback()
+            : Boolean(snap.hasPendingFeedback)
+        );
+        patch.hasAdminNotice = typeof pollBadge.hasAdminNotice === 'function'
+          ? pollBadge.hasAdminNotice(userInfo.role)
+          : patch.hasAdminPendingFeedback;
         if (Number.isInteger(snap.submitCount) && snap.submitCount >= 0) {
           patch.totalSubmissions = snap.submitCount;
         }
@@ -424,7 +450,21 @@ Page(theme.page(feedback.notifications({
       }
       if (typeof pollBadge.hasUnseenPoll === 'function') {
         const unseen = pollBadge.hasUnseenPoll();
-        if (unseen !== this.data.hasUnseenPoll) this.setData({ hasUnseenPoll: unseen });
+        const notice = typeof pollBadge.hasUserNotice === 'function' ? pollBadge.hasUserNotice() : unseen;
+        const role = this.data.userInfo && this.data.userInfo.role;
+        const isSuper = role === 'superadmin';
+        const pendingAdmin = isSuper && typeof pollBadge.hasAdminPendingFeedback === 'function'
+          ? pollBadge.hasAdminPendingFeedback()
+          : false;
+        const adminNotice = typeof pollBadge.hasAdminNotice === 'function'
+          ? pollBadge.hasAdminNotice(role)
+          : pendingAdmin;
+        const badgePatch = {};
+        if (unseen !== this.data.hasUnseenPoll) badgePatch.hasUnseenPoll = unseen;
+        if (notice !== this.data.hasUserNotice) badgePatch.hasUserNotice = notice;
+        if (pendingAdmin !== this.data.hasAdminPendingFeedback) badgePatch.hasAdminPendingFeedback = pendingAdmin;
+        if (adminNotice !== this.data.hasAdminNotice) badgePatch.hasAdminNotice = adminNotice;
+        if (Object.keys(badgePatch).length) this.setData(badgePatch);
       }
       if (this._loading) return; // onLoad 未完成时跳过，避免并发冲突
       await this.loadHomeSnapshot();

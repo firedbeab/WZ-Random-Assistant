@@ -18,7 +18,7 @@ async function readUser(data) {
 }
 Page(theme.page(feedback.page({
   data: { appVersion: APP_VERSION, alias: '点歌同学', profileReady: false, firstUseText: '正在读取首次使用日期', loading: true, error: '', refreshError: '',
-    submission: null, week: presentation.loading(), sheet: '', sheetClosing: false, busy: false, dirty: false, hasUnseenPoll: false,
+    submission: null, week: presentation.loading(), sheet: '', sheetClosing: false, busy: false, dirty: false, hasUnseenPoll: false, noticeLabel: '',
     aliasVisible: false, aliasClosing: false, aliasDraft: '', aliasError: '', focusedField: '', isTestMode: isTestMode(),
     modes: [{ id: 'system', label: '跟随系统' }, { id: 'light', label: '浅色' }, { id: 'dark', label: '深色' }],
     palettes: [{ id: 'green', label: '松绿', color: colors.PRESETS.green }, { id: 'blue', label: '晴蓝', color: colors.PRESETS.blue },
@@ -39,7 +39,9 @@ Page(theme.page(feedback.page({
   },
   onShow() {
     const state = theme.getState();
-    this.setData({ selectedMode: state.mode, selectedPalette: state.palette, hasUnseenPoll: typeof pollBadge.hasUnseenPoll === 'function' ? pollBadge.hasUnseenPoll() : false });
+    const unseen = typeof pollBadge.hasUnseenPoll === 'function' ? pollBadge.hasUnseenPoll() : false;
+    const noticeLabel = typeof pollBadge.getUserNoticeLabel === 'function' ? pollBadge.getUserNoticeLabel() : (unseen ? '新投票' : '');
+    this.setData({ selectedMode: state.mode, selectedPalette: state.palette, hasUnseenPoll: unseen, noticeLabel });
     this.load();
   },
   onHide() { theme.flushPreference(); this.setData({ focusedField: '' }); },

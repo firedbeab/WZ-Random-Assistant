@@ -5,6 +5,7 @@ const theme = require('../../utils/theme');
 const { cloudCall, isTestMode, canSwitchTestMode, setTestMode, storageKey } = require('../../utils/runtime');
 const { reportClientError } = require('../../utils/error-report');
 const { createTabSwipe } = require('../../utils/tab-swipe');
+const pollBadge = require('../../utils/poll-badge');
 
 const adminTabSwipe = createTabSwipe({
   stateKey: '_adminTouch',
@@ -117,6 +118,9 @@ Page(theme.page(feedback.page({
     isTestEnv: false,
     isSuperAdmin: false,
     testStats: null,
+    hasPendingSchedule: false,
+    hasUnseenWeeklyCode: false,
+    hasPendingFeedback: false,
     // 管理员管理
     passcodeList: [],
     adminList: [],
@@ -184,6 +188,22 @@ Page(theme.page(feedback.page({
     if (currentTestMode !== this.data.isTestMode || canSwitch !== this.data.canSwitchTestMode) {
       this.setData({ isTestMode: currentTestMode, canSwitchTestMode: canSwitch });
     }
+    const pendingSchedule = typeof pollBadge.hasAdminPendingSchedule === 'function'
+      ? pollBadge.hasAdminPendingSchedule()
+      : this.data.hasPendingSchedule;
+    const unseenCode = this.data.currentTab === 'codes'
+      ? false
+      : (typeof pollBadge.hasUnseenWeeklyCode === 'function' ? pollBadge.hasUnseenWeeklyCode() : this.data.hasUnseenWeeklyCode);
+    const pendingFeedback = Boolean(
+      this.data.isSuperAdmin &&
+      typeof pollBadge.hasAdminPendingFeedback === 'function' &&
+      pollBadge.hasAdminPendingFeedback()
+    );
+    const badgePatch = {};
+    if (pendingSchedule !== this.data.hasPendingSchedule) badgePatch.hasPendingSchedule = pendingSchedule;
+    if (unseenCode !== this.data.hasUnseenWeeklyCode) badgePatch.hasUnseenWeeklyCode = unseenCode;
+    if (pendingFeedback !== this.data.hasPendingFeedback) badgePatch.hasPendingFeedback = pendingFeedback;
+    if (Object.keys(badgePatch).length) this.setData(badgePatch);
     if (this.data.currentTab === 'help' && this.data.isSuperAdmin) {
       this.loadHelpArticles(false);
     }
@@ -242,11 +262,32 @@ Page(theme.page(feedback.page({
           role
         });
         const currentTestMode = isTestMode();
+        if (typeof userInfo.hasPendingSchedule === 'boolean' && typeof pollBadge.syncAdminPendingSchedule === 'function') {
+          pollBadge.syncAdminPendingSchedule(userInfo.hasPendingSchedule);
+        }
+        if (typeof userInfo.latestWeeklyCodeAt === 'number' && typeof pollBadge.syncLatestWeeklyCodeAt === 'function') {
+          pollBadge.syncLatestWeeklyCodeAt(userInfo.latestWeeklyCodeAt);
+        }
+        if (isSuperAdmin && typeof userInfo.hasPendingFeedback === 'boolean' && typeof pollBadge.syncAdminPendingFeedback === 'function') {
+          pollBadge.syncAdminPendingFeedback(userInfo.hasPendingFeedback);
+        }
+        const hasPendingSchedule = typeof pollBadge.hasAdminPendingSchedule === 'function' && pollBadge.hasAdminPendingSchedule();
+        const hasUnseenWeeklyCode = this.data.currentTab === 'codes'
+          ? false
+          : (typeof pollBadge.hasUnseenWeeklyCode === 'function' && pollBadge.hasUnseenWeeklyCode());
+        const hasPendingFeedback = Boolean(
+          isSuperAdmin &&
+          typeof pollBadge.hasAdminPendingFeedback === 'function' &&
+          pollBadge.hasAdminPendingFeedback()
+        );
         this.setData({
           isTestMode: currentTestMode,
           canSwitchTestMode: isEnvSwitchSupported(),
           isTestEnv: Boolean(app.globalData.isTestMode || currentTestMode) || isSuperAdmin,
-          isSuperAdmin
+          isSuperAdmin,
+          hasPendingSchedule,
+          hasUnseenWeeklyCode,
+          hasPendingFeedback
         });
         // 首屏只加载审核页需要的数据；验证码、测试工具和管理员列表改为切页时再加载。
         await Promise.all([
@@ -310,7 +351,10 @@ Page(theme.page(feedback.page({
       this.setData({ panelVisible: true });
       return;
     }
-    this.setData({ currentTab: tab, panelVisible: true });
+    if (tab === 'codes' && typeof pollBadge.markWeeklyCodesSeen === 'function') {
+      pollBadge.markWeeklyCodesSeen();
+    }
+    this.setData({ currentTab: tab, panelVisible: true, ...(tab === 'codes' ? { hasUnseenWeeklyCode: false } : {}) });
     this.loadTabData(tab);
   },
 
@@ -489,9 +533,11 @@ Page(theme.page(feedback.page({
       if (res.result.success) {
         const schedule = res.result.data;
         if (!schedule) {
-          this.setData({ schedule: null, scheduleConflict: false, scheduleWeekKey: '', activeSongCount: 0, pendingRemovalCount: 0, batchResultMessage: '', bulkDay: -1 });
+          if (typeof pollBadge.syncAdminPendingSchedule === 'function') pollBadge.syncAdminPendingSchedule(false);
+          this.setData({ schedule: null, scheduleConflict: false, scheduleWeekKey: '', activeSongCount: 0, pendingRemovalCount: 0, batchResultMessage: '', bulkDay: -1, hasPendingSchedule: false });
           return;
         }
+        if (typeof pollBadge.syncAdminPendingSchedule === 'function') pollBadge.syncAdminPendingSchedule(true);
         const pendingRemovalCount = ['day1', 'day2', 'day3', 'day4', 'day5']
           .reduce((count, day) => count + (schedule[day] || [])
             .filter(item => item.audit_state === 'pending_remove').length, 0);
@@ -515,11 +561,13 @@ Page(theme.page(feedback.page({
           scheduleWeekKey: schedule.week_key || '',
           scheduleIsCurrentWeek: (schedule.week_key || '') === currentWeekKey(),
           thisWeekKey: currentWeekKey(),
-          auditSelections: { day0: [], day1: [], day2: [], day3: [], day4: [] }
+          auditSelections: { day0: [], day1: [], day2: [], day3: [], day4: [] },
+          hasPendingSchedule: true
         });
       } else {
         if (res.result.message === '暂无待审核排期') {
-          this.setData({ schedule: null, scheduleConflict: false, scheduleWeekKey: '', activeSongCount: 0, pendingRemovalCount: 0, batchResultMessage: '', bulkDay: -1 });
+          if (typeof pollBadge.syncAdminPendingSchedule === 'function') pollBadge.syncAdminPendingSchedule(false);
+          this.setData({ schedule: null, scheduleConflict: false, scheduleWeekKey: '', activeSongCount: 0, pendingRemovalCount: 0, batchResultMessage: '', bulkDay: -1, hasPendingSchedule: false });
           return;
         }
         this.setData({ auditError: res.result.message || '请稍后重试' });
@@ -985,6 +1033,15 @@ Page(theme.page(feedback.page({
         this._codeListAt = now;
         this.setData({ codeList: res.result.data });
         try { wx.setStorageSync(cacheKey, { list: res.result.data, at: now }); } catch (_) { /* 忽略写缓存失败 */ }
+        if (this.data.currentTab === 'codes' && typeof pollBadge.markWeeklyCodesSeen === 'function') {
+          const maxCodeAt = (Array.isArray(res.result.data) ? res.result.data : []).reduce((max, item) => {
+            const raw = item && item.created_at;
+            const ms = typeof raw === 'number' ? raw : Date.parse(raw || '');
+            return Number.isFinite(ms) && ms > max ? ms : max;
+          }, 0);
+          pollBadge.markWeeklyCodesSeen(maxCodeAt);
+          if (this.data.hasUnseenWeeklyCode) this.setData({ hasUnseenWeeklyCode: false });
+        }
       } else if (!silent && feedback.isLive(this)) {
         toastLater(this, { title: res.result.message, icon: 'none' });
       }

@@ -3,9 +3,11 @@ const feedback = require('../../utils/admin-feedback');
 const theme = require('../../utils/theme');
 const pollBadge = require('../../utils/poll-badge');
 Page(theme.page(feedback.notifications({
-  data: { appVersion: APP_VERSION, hasUnseenPoll: false },
+  data: { appVersion: APP_VERSION, hasUnseenPoll: false, noticeLabel: '' },
   onShow() {
-    this.setData({ hasUnseenPoll: typeof pollBadge.hasUnseenPoll === 'function' ? pollBadge.hasUnseenPoll() : false });
+    const unseen = typeof pollBadge.hasUnseenPoll === 'function' ? pollBadge.hasUnseenPoll() : false;
+    const noticeLabel = typeof pollBadge.getUserNoticeLabel === 'function' ? pollBadge.getUserNoticeLabel() : (unseen ? '新投票' : '');
+    this.setData({ hasUnseenPoll: unseen, noticeLabel });
   },
 
   goHelp() {

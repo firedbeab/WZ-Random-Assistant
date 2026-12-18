@@ -14,7 +14,8 @@
 .dice:active { transform: rotate(-12deg) scale(.92); }
 .leek-icon { display: block; width: var(--font-lg); height: var(--font-lg); }
 .brand-name { margin-left: var(--space-2); font-size: var(--font-md); font-weight: 500; }
-.admin-link { flex: none; }
+.admin-link { flex: none; position: relative; padding-right: 16rpx; overflow: visible; }
+.admin-link-dot { position: absolute; top: 8rpx; right: 0; width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--danger); pointer-events: none; }
 .status-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: var(--space-5); color: var(--text-2); font-size: var(--font-sm); line-height: 1.6; }
 .status-dot { flex: none; width: var(--space-1); height: var(--space-1); margin-right: var(--space-2); border-radius: var(--radius-pill); background: var(--text-3); }
 .status-dot.is-active { background: var(--success); }
