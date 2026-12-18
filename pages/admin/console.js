@@ -71,7 +71,7 @@ function getWeekKey() {
   return sun.toISOString().split('T')[0];
 }
 
-function getWeekOptions(centerWeekKey, pastCount = 16, futureCount = 8) {
+function getWeekOptions(centerWeekKey, pastCount = 28, futureCount = 8) {
   const center = new Date(`${centerWeekKey}T00:00:00.000Z`);
   const options = [];
   for (let offset = -futureCount; offset <= pastCount; offset += 1) {
@@ -107,6 +107,11 @@ function displaySubmission(item) {
     submit_time_text: formatTime(item.submit_time),
     status_text: (STATUS_OPTIONS.find(option => option.value === item.status) || {}).label || item.status
   });
+}
+
+function mergePaginatedRows(existing, incoming) {
+  const seen = new Set(existing.map(row => row && row._id));
+  return existing.concat(incoming.filter(row => !row || !row._id || !seen.has(row._id)));
 }
 
 function displayEvent(item) {
@@ -146,6 +151,9 @@ Page(theme.page(feedback.page({
     statusIndex: 0,
     submissions: [],
     submissionTotal: 0,
+    submissionPage: 1,
+    submissionHasMore: false,
+    submissionLoadingMore: false,
     selectedIds: [],
     selectedFlags: {},
     showSubmissionEditor: false,
@@ -161,6 +169,10 @@ Page(theme.page(feedback.page({
     eventCategories: EVENT_CATEGORIES,
     eventCategoryIndex: 0,
     events: [],
+    eventTotal: 0,
+    eventPage: 1,
+    eventHasMore: false,
+    eventLoadingMore: false,
     counters: [],
     dayKeys: ['day1', 'day2', 'day3', 'day4', 'day5'],
     counterDetail: null,
@@ -182,6 +194,11 @@ Page(theme.page(feedback.page({
       return;
     }
     Promise.resolve(this.loadData()).finally(() => wx.stopPullDownRefresh());
+  },
+
+  onReachBottom() {
+    if (this.data.mode === 'submissions') return this.loadMoreSubmissions();
+    if (this.data.mode === 'events') return this.loadMoreEvents();
   },
 
   onUnload() { feedback.clear(this); clearTimeout(this._submissionCloseTimer); },
@@ -228,33 +245,70 @@ Page(theme.page(feedback.page({
     const weekIndex = Number(e.detail.value);
     const option = this.data.weekOptions[weekIndex];
     if (!option) return;
-    this.setData({ weekIndex, weekKey: option.value, selectedIds: [] });
-    this.loadSubmissions();
+    this.setData({ weekIndex, weekKey: option.value, selectedIds: [], selectedFlags: {} });
+    this.reloadSubmissions();
   },
   onKeywordInput(e) { this.setData({ keyword: e.detail.value }); },
   onStatusChange(e) {
-    this.setData({ statusIndex: Number(e.detail.value), selectedIds: [] });
-    this.loadSubmissions();
+    this.setData({ statusIndex: Number(e.detail.value), selectedIds: [], selectedFlags: {} });
+    this.reloadSubmissions();
   },
 
-  async loadSubmissions() {
+  async loadSubmissions(append = false) {
+    if (append && (this.data.submissionLoadingMore || !this.data.submissionHasMore)) return;
+    const seq = (this._submissionSeq = (this._submissionSeq || 0) + 1);
+    const nextPage = append ? (this.data.submissionPage + 1) : 1;
     const option = this.data.statusOptions[this.data.statusIndex];
-    const result = await this.call('listSubmissions', {
-      weekKey: this.data.weekKey,
-      status: option.value,
-      keyword: this.data.keyword,
-      pageSize: 50
-    });
-    if (!feedback.isLive(this)) return;
-    this.setData({
-      submissions: (result.data || []).map(displaySubmission),
-      submissionTotal: result.total || 0,
-      selectedIds: [],
-      selectedFlags: {}
-    });
+    this.setData(append ? { submissionLoadingMore: true } : { submissionLoadingMore: false });
+    try {
+      const result = await this.call('listSubmissions', {
+        weekKey: this.data.weekKey,
+        status: option.value,
+        keyword: this.data.keyword,
+        page: nextPage,
+        pageSize: 50
+      });
+      if (!feedback.isLive(this) || seq !== this._submissionSeq) return;
+      const incoming = (result.data || []).map(displaySubmission);
+      const merged = append ? mergePaginatedRows(this.data.submissions || [], incoming) : incoming;
+      const total = Number.isFinite(Number(result.total)) ? Number(result.total) : merged.length;
+      const submissionHasMore = incoming.length > 0 && merged.length < total;
+      const nextState = {
+        submissions: merged,
+        submissionTotal: total,
+        submissionPage: nextPage,
+        submissionHasMore,
+        submissionLoadingMore: false
+      };
+      if (!append) {
+        nextState.selectedIds = [];
+        nextState.selectedFlags = {};
+      }
+      this.setData(nextState);
+    } finally {
+      if (append && feedback.isLive(this) && seq === this._submissionSeq && this.data.submissionLoadingMore) {
+        this.setData({ submissionLoadingMore: false });
+      }
+    }
   },
 
-  searchSubmissions() { this.loadSubmissions(); },
+  async reloadSubmissions() {
+    try {
+      await this.loadSubmissions(false);
+    } catch (err) {
+      if (feedback.isLive(this)) feedback.showToast(this, { title: err.message || '加载失败', icon: 'none' });
+    }
+  },
+
+  async loadMoreSubmissions() {
+    try {
+      await this.loadSubmissions(true);
+    } catch (err) {
+      if (feedback.isLive(this)) feedback.showToast(this, { title: err.message || '加载失败', icon: 'none' });
+    }
+  },
+
+  searchSubmissions() { this.reloadSubmissions(); },
   onSelectionChange(e) {
     const selectedIds = e.detail.value || [];
     this.setData({ selectedIds, selectedFlags: selectedIds.reduce((flags, id) => { flags[id] = true; return flags; }, {}) });
@@ -456,13 +510,47 @@ Page(theme.page(feedback.page({
 
   onEventCategoryChange(e) {
     this.setData({ eventCategoryIndex: Number(e.detail.value) });
-    this.loadEvents();
+    this.reloadEvents();
   },
-  async loadEvents() {
+  async loadEvents(append = false) {
+    if (append && (this.data.eventLoadingMore || !this.data.eventHasMore)) return;
+    const seq = (this._eventSeq = (this._eventSeq || 0) + 1);
+    const nextPage = append ? (this.data.eventPage + 1) : 1;
     const category = this.data.eventCategories[this.data.eventCategoryIndex].value;
-    const result = await this.call('listEvents', { category, pageSize: 50 });
-    if (!feedback.isLive(this)) return;
-    this.setData({ events: (result.data || []).map(displayEvent) });
+    this.setData(append ? { eventLoadingMore: true } : { eventLoadingMore: false });
+    try {
+      const result = await this.call('listEvents', { category, page: nextPage, pageSize: 50 });
+      if (!feedback.isLive(this) || seq !== this._eventSeq) return;
+      const incoming = (result.data || []).map(displayEvent);
+      const merged = append ? mergePaginatedRows(this.data.events || [], incoming) : incoming;
+      const total = Number.isFinite(Number(result.total)) ? Number(result.total) : merged.length;
+      const eventHasMore = incoming.length > 0 && merged.length < total;
+      this.setData({
+        events: merged,
+        eventTotal: total,
+        eventPage: nextPage,
+        eventHasMore,
+        eventLoadingMore: false
+      });
+    } finally {
+      if (append && feedback.isLive(this) && seq === this._eventSeq && this.data.eventLoadingMore) {
+        this.setData({ eventLoadingMore: false });
+      }
+    }
+  },
+  async reloadEvents() {
+    try {
+      await this.loadEvents(false);
+    } catch (err) {
+      if (feedback.isLive(this)) feedback.showToast(this, { title: err.message || '加载失败', icon: 'none' });
+    }
+  },
+  async loadMoreEvents() {
+    try {
+      await this.loadEvents(true);
+    } catch (err) {
+      if (feedback.isLive(this)) feedback.showToast(this, { title: err.message || '加载失败', icon: 'none' });
+    }
   },
   toggleEvent(e) {
     const index = Number(e.currentTarget.dataset.index);

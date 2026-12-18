@@ -97,3 +97,7 @@ button::after { border: none; }
 page { background-color:var(--bg); background-image:var(--gradient-page); background-repeat:no-repeat; background-size:100% 420px; }.page { background:transparent; min-height:calc(var(--window-height, 100vh) - var(--navigation-height, 64px)); }
 
 .page { padding-bottom:calc(150rpx + var(--keyboard-page-space, 0px)); }
+.load-more-wrap { margin-top: 12rpx; text-align: center; }
+.load-more-btn { width: 100%; min-height: 84rpx; line-height: 84rpx; font-size: 25rpx; border-radius: var(--radius-md); }
+.load-more-btn[disabled]:not([type]) { background: var(--surface-2); color: var(--text-3); opacity: .65; }
+.list-end { display: block; padding: 20rpx 0 8rpx; font-size: 23rpx; color: var(--text-3); }

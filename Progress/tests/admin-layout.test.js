@@ -395,3 +395,68 @@ test('彩蛋关闭动画保留未保存确认，取消不丢字段，忙碌不�
   a.closeEditor();p.api.modal.success({confirm:true});assert.equal(a.data.editorClosing,true);assert.equal(a.data.editing,true);p.flush();assert.equal(a.data.editing,false);assert.equal(a.data.editorClosing,false);
   a.setData({editing:true,busy:true});a.closeEditor();p.flush();assert.equal(a.data.editing,true);
 });
+
+test('控制台周次范围覆盖最近六个月，投稿支持触底/续载去重并保留勾选且防乱序', async () => {
+  const p = page('console.js'), a = p.instance;
+  assert.equal(a.data.weekOptions.length, 37);
+  assert.equal(a.data.weekOptions[a.data.weekIndex].value, a.data.weekKey);
+
+  p.api.handler = request => {
+    assert.equal(request.name, 'superAdminConsole');
+    if (request.data.page === 1) {
+      return { success: true, total: 3, data: [{ _id: 's1', song_name: '歌1', singer: '甲', status: 'pending' }, { _id: 's2', song_name: '歌2', singer: '乙', status: 'pending' }] };
+    }
+    return { success: true, total: 3, data: [{ _id: 's2', song_name: '歌2', singer: '乙', status: 'pending' }, { _id: 's3', song_name: '歌3', singer: '丙', status: 'pending' }] };
+  };
+  await a.loadSubmissions();
+  assert.equal(p.calls[0].data.page, 1);
+  assert.equal(p.calls[0].data.pageSize, 50);
+  assert.equal(a.data.submissions.length, 2);
+  assert.equal(a.data.submissionHasMore, true);
+
+  a.toggleSubmissionSelection(event({ id: 's1' }));
+  await a.onReachBottom();
+  assert.equal(p.calls[1].data.page, 2);
+  assert.deepEqual(a.data.submissions.map(item => item._id), ['s1', 's2', 's3']);
+  assert.deepEqual(Array.from(a.data.selectedIds), ['s1']);
+  assert.equal(a.data.submissionHasMore, false);
+
+  a.onStatusChange({ detail: { value: 1 } });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(p.calls.at(-1).data.page, 1);
+  assert.equal(a.data.submissionPage, 1);
+  assert.equal(a.data.selectedIds.length, 0);
+
+  let slowResolve, fastResolve;
+  let seq = 0;
+  p.api.handler = () => new Promise(resolve => { if (++seq === 1) slowResolve = resolve; else fastResolve = resolve; });
+  const first = a.reloadSubmissions();
+  const second = a.reloadSubmissions();
+  fastResolve({ success: true, total: 1, data: [{ _id: 'newest', song_name: '最新', singer: '丁', status: 'pending' }] });
+  await second;
+  slowResolve({ success: true, total: 1, data: [{ _id: 'stale', song_name: '旧响应', singer: '戊', status: 'pending' }] });
+  await first;
+  assert.deepEqual(a.data.submissions.map(item => item._id), ['newest']);
+});
+
+test('控制台事件日志支持触底分页续载并保留已展开状态', async () => {
+  const p = page('console.js'), a = p.instance;
+  a.setData({ mode: 'events' });
+  p.api.handler = request => request.data.page === 1
+    ? { success: true, total: 3, data: [{ _id: 'e1', action: 'submission.update', category: 'admin_action' }, { _id: 'e2', action: 'schedule.publish', category: 'admin_action' }] }
+    : { success: true, total: 3, data: [{ _id: 'e3', action: 'counter.set', category: 'admin_action' }] };
+  await a.loadEvents();
+  assert.equal(p.calls[0].data.page, 1);
+  assert.equal(p.calls[0].data.pageSize, 50);
+  assert.equal(a.data.eventHasMore, true);
+
+  a.toggleEvent({ currentTarget: { dataset: { index: 0 } } });
+  assert.equal(a.data.events[0].expanded, true);
+
+  await a.onReachBottom();
+  assert.equal(p.calls[1].data.page, 2);
+  assert.deepEqual(a.data.events.map(item => item._id), ['e1', 'e2', 'e3']);
+  assert.equal(a.data.events[0].expanded, true);
+  assert.equal(a.data.eventTotal, 3);
+  assert.equal(a.data.eventHasMore, false);
+});

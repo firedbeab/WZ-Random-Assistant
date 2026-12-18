@@ -1,8 +1,12 @@
 <page-meta page-style="{{appearanceStyle}} {{viewportStyle}} {{exportVisible ? 'overflow:hidden;' : ''}}" />
-<view class="playlist-page">
+<view class="playlist-page {{archiveMode || historical ? 'ornament-page' : ''}}">
   <app-navigation back="{{true}}" />
+  <image wx:if="{{archiveMode || historical}}" class="page-ornament" src="{{themeIcons.historyDecor}}" mode="aspectFit" aria-hidden="true" />
+  <image wx:if="{{archiveMode || historical}}" class="page-ornament motif-edge" src="{{themeIcons.historyDecor}}" mode="aspectFit" aria-hidden="true" />
   <view class="playlist-head">
-    <text class="page-title">{{historical ? '历史歌单' : (archiveMode ? archiveTitle : '每周歌单')}}</text>
+    <view class="page-title-wrap">
+      <text class="page-title {{monthSlideClass}}" wx:for="{{monthStages}}" wx:key="*this">{{historical ? '历史歌单' : (archiveMode ? archiveTitle : '每周歌单')}}</text>
+    </view>
 
     <block wx:if="{{!historical && !archiveMode}}">
       <view wx:if="{{subscribed}}" class="notify-status" aria-label="本周发布提醒已开启">
@@ -14,8 +18,13 @@
         <text>{{subscribing ? '开启中…' : '发布提醒'}}</text>
       </button>
     </block>
+    <view class="archive-month-arrows" wx:if="{{archiveMode && archiveMonthCount > 1}}">
+      <button class="archive-month-arrow {{archiveMonthIndex >= archiveMonthCount - 1 ? 'month-disabled' : ''}}" bindtap="onArchiveMonthTap" data-step="1" disabled="{{archiveMonthIndex >= archiveMonthCount - 1}}" aria-disabled="{{archiveMonthIndex >= archiveMonthCount - 1}}" aria-label="上一个月"><image src="{{themeIcons.back}}" /></button>
+      <button class="archive-month-arrow {{archiveMonthIndex <= 0 ? 'month-disabled' : ''}}" bindtap="onArchiveMonthTap" data-step="-1" disabled="{{archiveMonthIndex <= 0}}" aria-disabled="{{archiveMonthIndex <= 0}}" aria-label="下一个月"><image class="next-month" src="{{themeIcons.back}}" /></button>
+    </view>
   </view>
   <view class="playlist-content" bindtouchstart="onPlaylistTouchStart" bindtouchmove="onPlaylistTouchMove" bindtouchend="onPlaylistTouchEnd" bindtouchcancel="onPlaylistTouchCancel">
+  <view class="month-stage {{monthSlideClass}}" wx:for="{{monthStages}}" wx:key="*this">
   <view class="playlist-tools">
     <view wx:if="{{!historical}}" class="week-tabs {{archiveMode ? 'archive-tabs' : ''}} {{tabIndicatorReady ? 'indicator-ready' : ''}}" role="tablist" aria-label="选择歌单期次">
       <button wx:for="{{tabs}}" wx:key="value" class="tab-item {{activeTab === item.value ? 'active' : ''}}" bindtap="switchWeek" data-value="{{item.value}}" role="tab" aria-selected="{{activeTab === item.value}}" hover-class="text-pressed">{{item.label}}</button>
@@ -27,7 +36,7 @@
     </view>
     <view class="copy-tip">
       <view class="copy-help"><text>{{tabs.length > 1 && !historical ? '左右滑动切换歌单' : '长按曲目复制'}}</text><text wx:if="{{tabs.length > 1 && !historical && schedule && !loading && playlistTotal > 0}}"> · 长按曲目复制</text></view>
-      <button wx:if="{{schedule && !loading && !showingCached && !loadError}}" class="export-action" bindtap="exportWeek" hover-class="text-pressed" disabled="{{revalidating}}" aria-label="导出整期歌单图片或文字">导出整期</button>
+      <button wx:if="{{schedule && !loading && !showingCached && !loadError}}" class="export-action" bindtap="exportWeek" hover-class="text-pressed" aria-label="导出整期歌单图片或文字">导出整期</button>
     </view>
   </view>
   <view class="week-panel" wx:for="{{renderedWeeks}}" wx:key="*this">
@@ -70,6 +79,7 @@
         <text class="note-label">广播站说明</text>
         <text class="note-content">{{playlistNote}}</text>
       </view>
+  </view>
   </view>
   </view>
   </view>

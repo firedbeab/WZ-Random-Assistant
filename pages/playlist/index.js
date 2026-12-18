@@ -12,7 +12,7 @@ function reportPlaylistError(action, err) {
 }
 const { playlistPresentation } = require('../../utils/playlist-presentation');
 const { createTabSwipe } = require('../../utils/tab-swipe');
-const { weekTabLabel } = require('../../utils/history-archive');
+const { weekTabLabel, getCachedArchiveMonths } = require('../../utils/history-archive');
 
 const playlistSwipe = createTabSwipe({
   stateKey: '_playlistTouch',
@@ -39,6 +39,10 @@ Page(theme.page(feedback.notifications({
     historical: false,
     archiveMode: false,
     archiveTitle: '',
+    archiveMonthIndex: 0,
+    archiveMonthCount: 0,
+    monthStages: ['init'],
+    monthSlideClass: '',
     renderedWeeks: [0],
     tabIndicatorReady: false,
     tabIndicatorStyle: '',
@@ -59,18 +63,40 @@ Page(theme.page(feedback.notifications({
       const [yearNum, monthNum] = archiveMonth.split('-').map(Number);
       const formatLabel = typeof weekTabLabel === 'function' ? weekTabLabel : wk => wk.slice(5).replace('-', '.');
       const tabs = this._archiveWeeks.map((wk, index) => ({ label: formatLabel(wk), value: index }));
+      let initialTab = 0;
+      if (typeof options.selected === 'string') {
+        const matched = this._archiveWeeks.indexOf(options.selected);
+        if (matched >= 0) initialTab = matched;
+      } else if (options.tab !== undefined) {
+        const parsed = Number(options.tab);
+        if (Number.isInteger(parsed) && parsed >= 0 && parsed < tabs.length) initialTab = parsed;
+      }
+      const cachedMonths = typeof getCachedArchiveMonths === 'function'
+        ? getCachedArchiveMonths(storageKey('history_archives_v1'))
+        : [];
+      let archiveMonths = Array.isArray(cachedMonths) && cachedMonths.some(m => m.monthKey === archiveMonth)
+        ? cachedMonths.map(m => m.monthKey === archiveMonth ? Object.assign({}, m, { weekKeys: this._archiveWeeks.slice() }) : m)
+        : [{ monthKey: archiveMonth, year: yearNum, monthNum, weekKeys: this._archiveWeeks.slice() }];
+      let archiveMonthIndex = archiveMonths.findIndex(m => m.monthKey === archiveMonth);
+      if (archiveMonthIndex < 0) archiveMonthIndex = 0;
+      this._archiveMonths = archiveMonths;
+
       this._prefetchEnabled = true;
       this._prefetchStarted = false;
       this._playlistUnloaded = false;
       this.setData({
         archiveMode: true,
         archiveTitle: `${yearNum}年${monthNum}月歌单`,
+        archiveMonthIndex,
+        archiveMonthCount: archiveMonths.length,
+        monthStages: ['init'],
+        monthSlideClass: '',
         tabs,
-        activeTab: 0,
-        renderedWeeks: [0],
+        activeTab: initialTab,
+        renderedWeeks: [initialTab],
         historical: false
       });
-      this.loadWeekPlaylist(0, false);
+      this.loadWeekPlaylist(initialTab, false);
       return;
     }
 
@@ -153,6 +179,40 @@ Page(theme.page(feedback.notifications({
     // 只渲染选中期次；换 key 重启单段淡入，避免原生多步动画停在透明状态。
     this.setData({ activeTab: value, renderedWeeks: [value], ...this.tabIndicatorPatch(value) });
     return this.loadWeekPlaylist(value, false);
+  },
+
+  onArchiveMonthTap(e) {
+    return this.switchArchiveMonth(Number(e.currentTarget.dataset.step));
+  },
+
+  switchArchiveMonth(step) {
+    if (!this.data.archiveMode || this.data.exportVisible || (step !== 1 && step !== -1)) return false;
+    const months = this._archiveMonths || [];
+    const nextIndex = this.data.archiveMonthIndex + step;
+    if (nextIndex < 0 || nextIndex >= months.length) return false;
+    const target = months[nextIndex];
+    if (!target || !Array.isArray(target.weekKeys) || !target.weekKeys.length) return false;
+    this._archiveWeeks = target.weekKeys.slice();
+    this._prefetchStarted = false;
+    this._monthAnimSeq = (this._monthAnimSeq || 0) + 1;
+    const formatLabel = typeof weekTabLabel === 'function' ? weekTabLabel : wk => wk.slice(5).replace('-', '.');
+    const tabs = this._archiveWeeks.map((wk, index) => ({ label: formatLabel(wk), value: index }));
+    const slideClass = step > 0 ? 'month-slide-left' : 'month-slide-right';
+    this.setData({
+      archiveTitle: `${target.year}年${target.monthNum}月歌单`,
+      archiveMonthIndex: nextIndex,
+      archiveMonthCount: months.length,
+      monthStages: [`m-${this._monthAnimSeq}`],
+      monthSlideClass: slideClass,
+      tabs,
+      activeTab: 0,
+      renderedWeeks: [0],
+      tabIndicatorReady: false,
+      tabIndicatorStyle: ''
+    });
+    if (typeof wx.nextTick === 'function') wx.nextTick(() => this.measureWeekTabs());
+    else this.measureWeekTabs();
+    return this.loadWeekPlaylist(0, false);
   },
 
   onPlaylistTouchStart: playlistSwipe.start,
@@ -276,8 +336,8 @@ Page(theme.page(feedback.notifications({
 
   exportWeek() {
     this.onPlaylistTouchCancel();
-    const { schedule, loading, showingCached, loadError, revalidating, exportVisible } = this.data;
-    if (!schedule || loading || showingCached || loadError || revalidating || exportVisible) return;
+    const { schedule, loading, showingCached, loadError, exportVisible } = this.data;
+    if (!schedule || loading || showingCached || loadError || exportVisible) return;
     if (this._displayScope !== isTestMode()) return this.retryLoad();
     // 使用当前展示的期次，跨过周日零点也不改用新的周次。
     this.selectComponent('#playlistExport').open({

@@ -3,26 +3,38 @@
   <app-navigation id="pageNavigation" back parent="/pages/my/index" />
   <image class="page-ornament" src="{{themeIcons.historyDecor}}" mode="aspectFit" aria-hidden="true" />
   <image class="page-ornament motif-edge" src="{{themeIcons.historyDecor}}" mode="aspectFit" aria-hidden="true" />
-  <view class="info-head ornament-head compact-head">
+  <view class="info-head ornament-head history-head">
     <view class="info-heading-row"><text class="info-title">历史歌单</text></view>
   </view>
-  <view class="c-content">
+  <view class="c-content history-content" bindtouchstart="onHistoryTouchStart" bindtouchmove="onHistoryTouchMove" bindtouchend="onHistoryTouchEnd" bindtouchcancel="onHistoryTouchCancel">
     <view class="c-state" wx:if="{{loading && !years.length}}"><text class="c-title">正在读取歌单</text><text class="c-sub">请稍候。</text></view>
     <view class="c-state" wx:elif="{{error && !years.length}}"><text class="c-title">暂时无法读取</text><text class="c-sub">{{error}}</text><button class="c-link" bindtap="retry">重新加载</button></view>
     <view class="c-state" wx:elif="{{!years.length}}"><text class="c-title">暂无历史歌单</text><button class="c-link history-empty-link" bindtap="goCurrent">去看看歌单</button></view>
     <block wx:else>
-      <block wx:for="{{years}}" wx:key="year" wx:for-item="yearGroup">
-        <text class="c-section history-year">{{yearGroup.label}}</text>
-        <view class="c-card profile-entries history-month-card">
-          <button class="c-entry profile-entry" wx:for="{{yearGroup.months}}" wx:key="monthKey" wx:for-item="m" bindtap="openMonth" data-month="{{m.monthKey}}">
-            <view class="c-grow">
-              <text class="c-title profile-entry-title">{{m.title}}</text>
-              <text class="c-sub profile-entry-caption">{{m.weekCount}} 期 · 共 {{m.totalSongs}} 首</text>
-            </view>
-            <image class="profile-entry-arrow" src="{{themeIcons.chevronRight}}" />
-          </button>
+      <view class="history-year-stage {{yearSlideClass}}" wx:for="{{renderedYears}}" wx:key="animKey" wx:for-item="stage">
+        <view class="history-year-bar">
+          <text class="history-year-title num">{{stage.group.label}}</text>
+          <view class="history-year-arrows" wx:if="{{years.length > 1}}">
+            <button class="history-year-arrow {{activeYearIndex >= years.length - 1 ? 'year-disabled' : ''}}" bindtap="onYearArrowTap" data-step="1" disabled="{{activeYearIndex >= years.length - 1}}" aria-disabled="{{activeYearIndex >= years.length - 1}}" aria-label="上一年"><image src="{{themeIcons.back}}" /></button>
+            <button class="history-year-arrow {{activeYearIndex <= 0 ? 'year-disabled' : ''}}" bindtap="onYearArrowTap" data-step="-1" disabled="{{activeYearIndex <= 0}}" aria-disabled="{{activeYearIndex <= 0}}" aria-label="下一年"><image class="next-year" src="{{themeIcons.back}}" /></button>
+          </view>
         </view>
-      </block>
+        <view class="history-month-group" wx:for="{{stage.group.months}}" wx:key="monthKey" wx:for-item="m">
+          <view class="history-month-head">
+            <text class="history-month-title num">{{m.title}}</text>
+            <text class="history-month-summary num">{{m.weekCount}} 期 · 共 {{m.totalSongs}} 首</text>
+          </view>
+          <view class="c-card history-week-card">
+            <button class="history-week-row" wx:for="{{m.weeks}}" wx:key="weekKey" wx:for-item="w" bindtap="openWeek" data-month="{{m.monthKey}}" data-week="{{w.weekKey}}" hover-class="history-row-pressed">
+              <view class="c-grow">
+                <text class="history-week-range num">{{w.rangeLabel}}</text>
+                <text class="history-week-count num">共 {{w.songCount}} 首</text>
+              </view>
+              <image class="history-week-arrow" src="{{themeIcons.chevronRight}}" />
+            </button>
+          </view>
+        </view>
+      </view>
       <text wx:if="{{error}}" class="c-error">{{error}}</text>
     </block>
     <text class="c-caption history-foot">仅保留最近六个月已发布歌单</text>
