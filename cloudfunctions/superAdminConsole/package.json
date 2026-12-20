@@ -1,7 +1,7 @@
 {
   "name": "super-admin-console",
   "version": "1.0.0",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "~3.0.4"
