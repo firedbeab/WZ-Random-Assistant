@@ -25,6 +25,8 @@ function fixture(options = {}) {
   if (options.old) { delete wx.getAppBaseInfo; wx.getSystemInfoSync = () => ({ theme: system }); }
   if (options.throwing) { wx.getAppBaseInfo = () => { throw Error('unsupported'); }; wx.onThemeChange = () => { throw Error('unsupported'); }; }
   const sandbox = { module: { exports: {} }, wx, setTimeout, clearTimeout, require: name => name.includes('navigation-layout') ? require('../../utils/navigation-layout') : name.includes('keyboard-avoid') ? require('../../utils/keyboard-avoid') : name.includes('holiday') ? require('../../utils/holiday') : require('../../utils/color-palette') };
+  // 常规外观用例固定在非节日日期，跨日与节日覆盖由 holiday-theme 单独验证。
+  sandbox.Date = { now: () => Date.parse('2026-12-20T00:00:00Z') };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'utils/theme.js'), 'utf8'), sandbox);
   const instance = sandbox.module.exports;
   return { theme: instance, wx, disk, natives, observers: () => observers, emit(mode) { system = mode; if (event) event({ theme: mode }); }, window(value) { windowInfo = { ...windowInfo, ...value }; }, keyboard(height) { if (keyboard) keyboard({ height }); }, keyboardRemovals: () => keyboardRemovals };

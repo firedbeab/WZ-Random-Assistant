@@ -126,7 +126,11 @@ Page(theme.page(feedback.page({
       this.setData(this.holidayView(theme.getState()));
     }
   },
-  selectMode(e) { const mode = e.currentTarget.dataset.id; if (theme.setPreference({ mode })) this.setData({ selectedMode: mode }); },
+  selectMode(e) {
+    if (this.data.holidayTheme === 'christmas') return;
+    const mode = e.currentTarget.dataset.id;
+    if (theme.setPreference({ mode })) this.setData({ selectedMode: mode });
+  },
   selectPalette(e) {
     const palette = e.currentTarget.dataset.id;
     if (theme.setPreference({ mode: theme.getState().mode, palette })) {

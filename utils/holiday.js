@@ -7,12 +7,12 @@ const HOLIDAY_THEMES = [
     id: 'christmas',
     label: '圣诞节',
     greeting: '圣诞快乐',
-    dateLabel: '12.24–12.25',
+    dateLabel: '12.24–12.27',
     songPlaceholder: '例如：Last Christmas / 圣诞星',
     playlistSign: 'Merry Christmas · 祝你冬日平安喜乐',
     aboutWhisper: '圣诞快乐，愿下一首歌刚好温暖你',
     matchesBjDate(month, day) {
-      return month === 12 && (day === 24 || day === 25);
+      return month === 12 && day >= 24 && day <= 27;
     },
     homeTitle(month, day) {
       return month === 12 && day === 24 ? '平安夜，想听什么？' : '圣诞快乐，想听什么？';
@@ -24,9 +24,16 @@ function findHoliday(id) {
   return HOLIDAY_THEMES.find(item => item.id === id) || null;
 }
 
+const BJ_OFFSET = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function nextBjMidnight(nowMs = Date.now()) {
+  return (Math.floor((nowMs + BJ_OFFSET) / DAY_MS) + 1) * DAY_MS - BJ_OFFSET;
+}
+
 function getBjMonthDay(nowMs = Date.now()) {
   const ts = Number.isFinite(nowMs) ? nowMs : Date.now();
-  const bj = new Date(ts + 8 * 60 * 60 * 1000);
+  const bj = new Date(ts + BJ_OFFSET);
   return { month: bj.getUTCMonth() + 1, day: bj.getUTCDate() };
 }
 
@@ -161,6 +168,7 @@ function getHolidayAssets(resolvedMode = 'light', holidayId = '') {
 
 module.exports = {
   HOLIDAY_THEMES,
+  nextBjMidnight,
   getBjMonthDay,
   validHolidayPreference,
   resolveHoliday,

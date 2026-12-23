@@ -20,10 +20,6 @@
 .snow-layer-mid { opacity: .66; }
 .snow-layer-near { opacity: .72; }
 
-/* 浅色页面在白卡上靠冷色背光识别雪粒，保留亮的受光面。 */
-.is-light .snow-layer-far { opacity: .72; }
-.is-light .snow-layer-mid { opacity: .9; }
-.is-light .snow-layer-near { opacity: .94; }
 .is-subdued { opacity: .78; }
 .is-paused .snow-pellet { animation-play-state: paused; }
 
@@ -31,8 +27,8 @@
   position: absolute;
   top: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 44% 40%, #fff 9%, #e7f2fc 29%, #a3c4e1 63%, #81a7c8 100%);
-  box-shadow: 0 1rpx 4rpx rgba(63, 111, 156, .5);
+  background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, .98) 0%, rgba(220, 236, 248, .92) 58%, rgba(168, 200, 228, .48) 100%);
+  box-shadow: 0 1rpx 5rpx rgba(94, 134, 168, .32);
   animation-name: holidaySnowFall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
@@ -51,8 +47,6 @@
 .snow-pellet-near {
   filter: blur(1px);
 }
-.is-light .snow-pellet-far { min-width: 7rpx; min-height: 7rpx; filter: blur(.25px); }
-.is-light .snow-pellet-near { filter: blur(.65px); }
 
 @keyframes holidaySnowFall {
   0% {

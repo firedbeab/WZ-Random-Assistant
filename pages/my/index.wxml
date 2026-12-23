@@ -40,7 +40,10 @@
     <view class="c-sheet-head" data-drawer-drag="true" catchtouchmove="adminDrawerNoop"><text class="modal-title" data-drawer-drag="true" catchtouchmove="adminDrawerNoop">{{sheet === 'appearance' ? '外观设置' : '本周提交记录'}}</text></view>
     <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="c-sheet-scroll my-sheet-scroll {{sheet === 'appearance' && colorEditing ? 'color-open' : ''}}" scroll-into-view="{{colorScrollAnchor}}"><view class="c-sheet-body">
       <block wx:if="{{sheet === 'appearance'}}">
-        <text class="c-label">显示模式</text><view class="c-chips my-modes"><button wx:for="{{modes}}" wx:key="id" class="c-chip {{selectedMode === item.id ? 'active' : ''}}" bindtap="selectMode" data-id="{{item.id}}">{{item.label}}</button></view>
+        <text class="c-label">{{holidayTheme === 'christmas' ? '显示模式 · 圣诞装扮期间固定为深色' : '显示模式'}}</text>
+        <view class="c-chips my-modes">
+          <button wx:for="{{modes}}" wx:key="id" class="c-chip {{(holidayTheme === 'christmas' ? 'dark' : selectedMode) === item.id ? 'active' : ''}}" disabled="{{holidayTheme === 'christmas'}}" bindtap="selectMode" data-id="{{item.id}}">{{item.label}}</button>
+        </view>
         <text class="c-label">主题颜色</text><view class="my-palettes"><button wx:for="{{palettes}}" wx:key="id" class="my-palette {{selectedPalette === item.id ? 'selected' : ''}}" bindtap="selectPalette" data-id="{{item.id}}"><view class="my-swatch" style="background:{{item.color}};" /><text>{{item.label}}</text></button></view>
         <button class="c-entry my-custom-entry {{selectedPalette === 'custom' ? 'selected' : ''}}" bindtap="openColor" aria-expanded="{{colorEditing}}"><view class="c-grow"><text class="c-title">自定义颜色</text></view><text wx:if="{{selectedPalette === 'custom' && !colorEditing}}" class="my-custom-value">{{customColor}}</text><image class="my-custom-arrow {{colorEditing ? 'expanded' : ''}}" src="{{themeIcons.chevron}}" /></button>
         <color-picker id="appearanceColorPicker" wx:if="{{colorEditing}}" value="{{customColor}}" bindchange="changeColor" bind:keyboardfocus="onColorKeyboardFocus" bind:keyboardblur="onColorKeyboardBlur" /><view id="color-input-end" wx:if="{{colorEditing}}" />

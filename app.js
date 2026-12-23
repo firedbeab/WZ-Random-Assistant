@@ -58,7 +58,8 @@ App({
     }
   },
 
-  onShow() { theme.refreshSystem(); },
+  onShow() { theme.resume(); },
+  onHide() { theme.suspend(); },
 
   onError(error) {
     reportClientError({ action: 'app_error', code: 'APP_ON_ERROR', err: error });

@@ -27,6 +27,18 @@ test('本周卡片区分投稿与通道四态、发布、加载和失败；选�
   assert.equal(presentation.state({period,submission:null,schedule:{}}).kind,'published');
   assert.equal(presentation.loading().action,'');assert.equal(presentation.failed().action,'retry');
 });
+test('圣诞期间显示模式不可改写，配色可改，关闭后可正常选择模式', () => {
+  const f = fixture(), page = f.page();
+  page.setData({ holidayTheme: 'christmas' });
+  page.selectMode(event({ id: 'dark' }));
+  assert.equal(f.settings.mode, 'light');
+  page.selectPalette(event({ id: 'blue' }));
+  assert.equal(f.settings.palette, 'blue');
+  assert.equal(f.settings.mode, 'light');
+  page.setData({ holidayTheme: '' });
+  page.selectMode(event({ id: 'dark' }));
+  assert.equal(f.settings.mode, 'dark');
+});
 function fixture() {
   let definition, serial=0; const timers=new Map(),calls=[],changes=[],themeCalls=[];
   const clock={now:Date.parse('2026-10-27T08:00:00Z')};

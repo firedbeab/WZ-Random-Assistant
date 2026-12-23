@@ -64,7 +64,7 @@ const STORAGE_KEY = 'appearance_preferences_v1';
 let preference = { mode: 'system', palette: 'green', holiday: 'auto' };
 let systemMode = 'light', started = false;
 const listeners = new Set();
-let preferenceTimer;
+let preferenceTimer, midnightTimer, nextMidnight;
 const api = () => typeof wx === 'undefined' ? null : wx;
 const validMode = value => value === 'light' || value === 'dark' || value === 'system';
 
@@ -124,12 +124,15 @@ function iconSources(tokens) {
 }
 let _cachedIcons = null;
 function getState(options = {}) {
-  const resolved = preference.mode === 'system' ? systemMode : preference.mode;
+  const now = Date.now();
+  const holidayMode = holiday.validHolidayPreference(preference.holiday) ? preference.holiday : 'auto';
+  const holidayTheme = holiday.resolveHoliday(holidayMode, now);
+  const holidayConfig = holiday.getHolidayConfig(holidayTheme, now);
+  // 节日只覆盖实际渲染模式，不能把临时深色写回用户的显示偏好。
+  const normalMode = preference.mode === 'system' ? systemMode : preference.mode;
+  const resolved = holidayTheme === 'christmas' ? 'dark' : normalMode;
   const tokens = getTokens(resolved, preference.palette, preference.customColor);
   const icons = (options.deferIcons && _cachedIcons) ? _cachedIcons : (_cachedIcons = iconSources(tokens));
-  const holidayMode = holiday.validHolidayPreference(preference.holiday) ? preference.holiday : 'auto';
-  const holidayTheme = holiday.resolveHoliday(holidayMode);
-  const holidayConfig = holiday.getHolidayConfig(holidayTheme);
   const holidayAssets = holiday.getHolidayAssets(resolved, holidayTheme);
   return { ...preference, holiday: holidayMode, holidayTheme, holidayConfig, holidayAssets, resolved, tokens, style: cssVariables(tokens), icons };
 }
@@ -148,6 +151,7 @@ function readSystemMode() {
 function start() {
   if (started || !api()) return;
   started = true;
+  nextMidnight = holiday.nextBjMidnight();
   const platform = api();
   try {
     const saved = platform.getStorageSync && platform.getStorageSync(STORAGE_KEY);
@@ -169,11 +173,25 @@ function start() {
     });
   } catch (_) { /* 老客户端可继续使用手动选择，不让监听失败影响页面。 */ }
 }
-function refreshSystem() {
+function refreshSystem(now = Date.now()) {
   start();
-  const before = getState().resolved;
+  const before = systemMode;
   readSystemMode();
-  if (before !== getState().resolved) notify();
+  const midnight = holiday.nextBjMidnight(now);
+  const dateChanged = nextMidnight !== midnight;
+  nextMidnight = midnight;
+  if ((dateChanged && preference.holiday !== 'off') || (preference.mode === 'system' && before !== systemMode)) notify();
+}
+// 前台只保留一个北京时间零点任务，切回前台时也补上后台错过的跨日。
+function suspend() {
+  clearTimeout(midnightTimer);
+  midnightTimer = null;
+}
+function resume() {
+  suspend();
+  const now = Date.now();
+  refreshSystem(now);
+  midnightTimer = setTimeout(resume, nextMidnight - now);
 }
 // 微信原生确认框由系统着色；手动选择应用深色时也应按系统底色选择其按钮色。
 function getNativeColors() { readSystemMode(); return getTokens(systemMode, preference.palette, preference.customColor); }
@@ -363,4 +381,4 @@ function component(definition) {
     }
   } };
 }
-module.exports = { getTokens, cssVariables, getState, getNativeColors, start, refreshSystem, subscribe, setPreference, flushPreference, page, component, onHolidayScroll, STORAGE_KEY, getHolidayOptions: holiday.getHolidayOptions, getHolidayCaption: holiday.getHolidayCaption };
+module.exports = { getTokens, cssVariables, getState, getNativeColors, start, refreshSystem, resume, suspend, subscribe, setPreference, flushPreference, page, component, onHolidayScroll, STORAGE_KEY, getHolidayOptions: holiday.getHolidayOptions, getHolidayCaption: holiday.getHolidayCaption };

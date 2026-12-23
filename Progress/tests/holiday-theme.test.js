@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 const holiday = require('../../utils/holiday');
 
-function makeThemeFixture(disk = new Map()) {
+function makeThemeFixture(disk = new Map(), clock = {}) {
   const wx = {
     getStorageSync: key => disk.get(key),
     setStorageSync: (key, value) => disk.set(key, structuredClone(value)),
@@ -26,6 +26,7 @@ function makeThemeFixture(disk = new Map()) {
     wx,
     setTimeout,
     clearTimeout,
+    ...clock,
     require: name =>
       name.includes('navigation-layout')
         ? require('../../utils/navigation-layout')
@@ -36,16 +37,95 @@ function makeThemeFixture(disk = new Map()) {
             : require('../../utils/color-palette')
   };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'utils/theme.js'), 'utf8'), sandbox);
-  return { theme: sandbox.module.exports, disk };
+  return { theme: sandbox.module.exports, disk, wx };
 }
 
-test('holiday date window matches Beijing Dec 24-25 boundaries', () => {
+test('圣诞节自动装扮覆盖北京时间 12 月 24 日至 27 日全天', () => {
   assert.equal(holiday.resolveHoliday('auto', Date.parse('2026-12-23T15:59:59Z')), '');
   assert.equal(holiday.resolveHoliday('auto', Date.parse('2026-12-23T16:00:00Z')), 'christmas');
   assert.equal(holiday.getHolidayConfig('christmas', Date.parse('2026-12-23T16:00:00Z')).homeTitle, '平安夜，想听什么？');
   assert.equal(holiday.resolveHoliday('auto', Date.parse('2026-12-25T15:59:59Z')), 'christmas');
   assert.equal(holiday.getHolidayConfig('christmas', Date.parse('2026-12-25T15:59:59Z')).homeTitle, '圣诞快乐，想听什么？');
-  assert.equal(holiday.resolveHoliday('auto', Date.parse('2026-12-25T16:00:00Z')), '');
+  assert.equal(holiday.resolveHoliday('auto', Date.parse('2026-12-25T16:00:00Z')), 'christmas');
+  assert.equal(holiday.resolveHoliday('auto', Date.parse('2026-12-27T15:59:59.999Z')), 'christmas');
+  assert.equal(holiday.resolveHoliday('auto', Date.parse('2026-12-27T16:00:00Z')), '');
+  assert.match(holiday.getHolidayCaption('auto', ''), /12\.24–12\.27/);
+  assert.match(holiday.getHolidayCaption('auto', 'christmas'), /12\.24–12\.27/);
+});
+
+test('跨北京时间零点自动切换与恢复，前台只有一个定时器，后台跨日后补刷新', () => {
+  let now = Date.parse('2026-12-23T15:59:59.900Z');
+  const timers = new Map();
+  const f = makeThemeFixture(new Map(), {
+    Date: { now: () => now },
+    setTimeout(fn, delay) { const timer = { fn }; timers.set(timer, delay); return timer; },
+    clearTimeout(timer) { timers.delete(timer); }
+  });
+  const { theme, disk } = f;
+  theme.start();
+  theme.setPreference({ mode: 'light', palette: 'custom', customColor: '#39c5bb' });
+  const saved = structuredClone(disk.get(theme.STORAGE_KEY));
+  const changes = [];
+  theme.subscribe(state => changes.push(state));
+  const tick = () => {
+    assert.equal(timers.size, 1);
+    const [[timer, delay]] = timers;
+    timers.delete(timer);
+    now += delay;
+    timer.fn();
+  };
+  theme.resume();
+  theme.resume();
+  assert.equal(theme.getState().resolved, 'light');
+  assert.deepEqual([...timers.values()], [100]);
+  tick();
+  assert.equal(changes.at(-1).resolved, 'dark');
+  assert.equal(changes.at(-1).mode, 'light');
+  assert.match(changes.at(-1).holidayConfig.homeTitle, /平安夜/);
+  assert.equal(changes.at(-1).tokens.bg, theme.getTokens('dark', 'custom', '#39c5bb').bg);
+  assert.equal(changes.at(-1).holidayAssets.snowWideA, holiday.getHolidayAssets('dark', 'christmas').snowWideA);
+  tick();
+  assert.match(changes.at(-1).holidayConfig.homeTitle, /圣诞快乐/);
+  tick();
+  tick();
+  assert.equal(changes.at(-1).resolved, 'dark');
+  tick();
+  assert.equal(now, Date.parse('2026-12-27T16:00:00Z'));
+  assert.equal(changes.at(-1).resolved, 'light');
+  assert.equal(changes.at(-1).holidayTheme, '');
+  assert.deepEqual(disk.get(theme.STORAGE_KEY), saved);
+  theme.suspend();
+  assert.equal(timers.size, 0);
+  now = Date.parse('2027-12-26T00:00:00Z');
+  theme.resume();
+  assert.equal(changes.at(-1).resolved, 'dark');
+  theme.suspend();
+  now = Date.parse('2027-12-28T00:00:00Z');
+  theme.resume();
+  assert.equal(changes.at(-1).resolved, 'light');
+  theme.suspend();
+});
+
+test('圣诞装扮只临时覆盖显示模式，关闭后恢复浅色或最新系统主题', () => {
+  const f = makeThemeFixture(new Map(), { Date: { now: () => Date.parse('2026-12-26T01:00:00Z') } });
+  f.theme.start();
+  assert.equal(f.theme.getState().resolved, 'dark');
+  assert.equal(f.theme.getState().mode, 'system');
+  f.theme.setPreference({ holiday: 'off' });
+  assert.equal(f.theme.getState().resolved, 'light');
+  f.theme.setPreference({ mode: 'light', holiday: 'auto' });
+  assert.equal(f.theme.getState().resolved, 'dark');
+  f.theme.setPreference({ palette: 'plum' });
+  assert.equal(f.disk.get(f.theme.STORAGE_KEY).mode, 'light');
+  f.theme.setPreference({ holiday: 'off' });
+  assert.equal(f.theme.getState().resolved, 'light');
+  f.theme.setPreference({ mode: 'system', holiday: 'christmas' });
+  f.wx.getAppBaseInfo = () => ({ theme: 'dark' });
+  f.theme.setPreference({ holiday: 'off' });
+  assert.equal(f.theme.getState().resolved, 'dark');
+  f.wx.getAppBaseInfo = () => ({ theme: 'light' });
+  f.theme.refreshSystem();
+  assert.equal(f.theme.getState().resolved, 'light');
 });
 
 test('holiday preference supports auto, off, and pinned christmas', () => {
@@ -127,6 +207,8 @@ test('theme persists holiday preference, broadcasts changes, and preserves palet
 
   assert.equal(f.theme.setPreference({ mode: 'light', palette: 'custom', customColor: '#39c5bb', holiday: 'christmas' }), true);
   assert.equal(f.theme.getState().holidayTheme, 'christmas');
+  assert.equal(f.theme.getState().resolved, 'dark');
+  assert.equal(f.disk.get(f.theme.STORAGE_KEY).mode, 'light');
   assert.equal(f.theme.getState().palette, 'custom');
   assert.equal(f.theme.getState().customColor, '#39c5bb');
 
