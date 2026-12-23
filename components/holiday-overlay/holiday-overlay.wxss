@@ -10,18 +10,22 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: -120rpx;
-  bottom: -560rpx;
+  top: -64rpx;
+  bottom: 0;
   transition: transform 420ms cubic-bezier(.22, 1, .36, 1);
   will-change: transform;
 }
+
+.snow-layer-far { opacity: .48; }
+.snow-layer-mid { opacity: .66; }
+.snow-layer-near { opacity: .72; }
 
 .snow-pellet {
   position: absolute;
   top: 0;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, .98) 0%, rgba(220, 236, 248, .92) 58%, rgba(168, 200, 228, .48) 100%);
-  box-shadow: 0 0 6rpx rgba(94, 134, 168, .38);
+  box-shadow: 0 1rpx 5rpx rgba(94, 134, 168, .32);
   animation-name: holidaySnowFall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
@@ -30,11 +34,15 @@
 
 .holiday-overlay.is-dark .snow-pellet {
   background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, .98) 0%, rgba(226, 242, 255, .88) 56%, rgba(190, 220, 245, .34) 100%);
-  box-shadow: 0 0 10rpx rgba(186, 224, 255, .45);
+  box-shadow: 0 0 7rpx rgba(186, 224, 255, .28);
 }
 
 .snow-pellet-far {
-  filter: blur(0.4px);
+  filter: blur(.45px);
+}
+
+.snow-pellet-near {
+  filter: blur(1px);
 }
 
 @keyframes holidaySnowFall {
@@ -42,18 +50,14 @@
     transform: translate3d(0, -40rpx, 0);
     opacity: 0;
   }
-  10% {
-    opacity: 1;
+  10%, 88% {
+    opacity: var(--flake-opacity);
   }
   52% {
-    transform: translate3d(var(--drift), 52vh, 0);
-    opacity: 0.92;
-  }
-  88% {
-    opacity: 0.85;
+    transform: translate3d(var(--drift), 60vh, 0);
   }
   100% {
-    transform: translate3d(calc(var(--drift) * -0.5), 112vh, 0);
+    transform: translate3d(calc(var(--drift) * -0.5), 120vh, 0);
     opacity: 0;
   }
 }

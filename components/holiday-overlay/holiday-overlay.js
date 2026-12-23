@@ -3,7 +3,7 @@ const theme = require('../../utils/theme');
 function makePellet(id, left, size, dur, delay, drift, opacity) {
   return {
     id,
-    style: `left:${left}%;width:${size}rpx;height:${size}rpx;opacity:${opacity};animation-duration:${dur}s;animation-delay:${delay}s;--drift:${drift}px;`
+    style: `left:${left}%;width:${size}rpx;height:${size}rpx;--flake-opacity:${opacity};animation-duration:${dur}s;animation-delay:${delay}s;--drift:${drift}px;`
   };
 }
 
@@ -68,9 +68,13 @@ Component(theme.component({
   methods: {
     applyParallax(scrollTop) {
       const y = Math.max(0, Number(scrollTop) || 0);
-      const farY = Math.round(Math.min(180, y * 0.14));
-      const midY = Math.round(Math.min(340, y * 0.30));
-      const nearY = Math.round(Math.min(520, y * 0.50));
+      // 控制视差位移，长歌单滚到底时，近处的雪仍能落到屏幕下沿。
+      const farY = Math.round(Math.min(16, y * 0.06));
+      const midY = Math.round(Math.min(32, y * 0.13));
+      const nearY = Math.round(Math.min(52, y * 0.23));
+      const last = this._layerOffsets;
+      if (last && last.farY === farY && last.midY === midY && last.nearY === nearY) return;
+      this._layerOffsets = { farY, midY, nearY };
       this.setData({
         farStyle: `transform:translate3d(0,-${farY}px,0);`,
         midStyle: `transform:translate3d(0,-${midY}px,0);`,

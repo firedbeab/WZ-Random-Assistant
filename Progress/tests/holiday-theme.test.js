@@ -73,6 +73,53 @@ test('christmas assets differ between light and dark modes and stay empty when i
   assert.notEqual(light.snowWideA, dark.snowWideA);
 });
 
+test('积雪沿卡片上缘分布，入口独立适配，关闭装扮后不加载素材', () => {
+  const keys = ['snowWideA', 'snowWideB', 'snowEntry', 'snowSquare'];
+  for (const mode of ['light', 'dark']) {
+    const assets = holiday.getHolidayAssets(mode, 'christmas');
+    assert.equal(new Set(keys.map(k => assets[k])).size, keys.length);
+    for (const key of keys) {
+      const svg = decodeURIComponent(assets[key].split(',')[1]);
+      assert.match(svg, /<linearGradient/);
+      assert.match(svg, /<path [^>]+fill="url\(#snow\)"/);
+      assert.match(svg, /<path [^>]+fill="#fff"/);
+      assert.doesNotMatch(svg, /<rect|stroke=|NaN|undefined/);
+      if (key.startsWith('snowWide')) {
+        const body = svg.match(/<path d="([^"]+)"/)[1];
+        assert.match(body, /Z\s*M/, '宽卡片两处积雪之间应露出卡片边缘');
+      }
+    }
+    assert.deepEqual(holiday.getHolidayAssets(mode, holiday.resolveHoliday('off')), {});
+  }
+  const css = fs.readFileSync(path.join(root, 'app.wxss'), 'utf8');
+  assert.match(css, /\.holiday-snow-cap\s*\{[^}]*pointer-events:\s*none/);
+});
+
+test('飘雪保留每个雪粒的透明度，深滚动限制视差且不反复刷新', () => {
+  let overlay;
+  const prefix = path.join(root, 'components/holiday-overlay/holiday-overlay');
+  vm.runInNewContext(fs.readFileSync(prefix + '.js', 'utf8'), {
+    require: () => ({ component: value => value }),
+    Component: def => { overlay = def; }
+  });
+  const css = fs.readFileSync(prefix + '.wxss', 'utf8');
+  assert.match(css, /opacity:\s*var\(--flake-opacity\)/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  for (const layer of ['far', 'mid', 'near']) {
+    for (const pellet of overlay.data[layer + 'Pellets']) {
+      assert.match(pellet.style, /--flake-opacity:0\.\d+;/);
+    }
+  }
+  const frames = [];
+  const context = { setData: value => frames.push(value) };
+  for (const top of [0, 3200, 4800, 0]) overlay.methods.applyParallax.call(context, top);
+  assert.equal(frames.length, 3);
+  const offsets = ['farStyle', 'midStyle', 'nearStyle'].map(key =>
+    Number(frames[1][key].match(/-(\d+)px/)[1]));
+  assert.ok(offsets[0] > 0 && offsets[0] < offsets[1] && offsets[1] < offsets[2] && offsets[2] < 64);
+  assert.deepEqual(frames[0], frames[2]);
+});
+
 test('theme persists holiday preference, broadcasts changes, and preserves palette/customColor', () => {
   const f = makeThemeFixture();
   f.theme.start();
