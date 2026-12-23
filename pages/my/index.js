@@ -1,4 +1,3 @@
-const { APP_VERSION } = require('../../utils/version');
 const theme = require('../../utils/theme');
 const feedback = require('../../utils/admin-feedback');
 const community = require('../../utils/community');
@@ -17,7 +16,7 @@ async function readUser(data) {
   return res.result.data;
 }
 Page(theme.page(feedback.page({
-  data: { appVersion: APP_VERSION, alias: '点歌同学', profileReady: false, firstUseText: '正在读取首次使用日期', loading: true, error: '', refreshError: '',
+  data: { alias: '点歌同学', profileReady: false, firstUseText: '正在读取首次使用日期', loading: true, error: '', refreshError: '',
     submission: null, week: presentation.loading(), sheet: '', sheetClosing: false, busy: false, dirty: false, hasUnseenPoll: false, noticeLabel: '',
     aliasVisible: false, aliasClosing: false, aliasDraft: '', aliasError: '', focusedField: '', isTestMode: isTestMode(),
     modes: [{ id: 'system', label: '跟随系统' }, { id: 'light', label: '浅色' }, { id: 'dark', label: '深色' }],
@@ -26,7 +25,7 @@ Page(theme.page(feedback.page({
       { id: 'wzred', label: 'WZ红', color: colors.PRESETS.wzred }],
     holidayOptions: [{ id: 'auto', label: '跟随节日' }, { id: 'off', label: '关闭' }],
     selectedHoliday: 'auto',
-    holidayCaption: '将在节日当天自动开启对应装扮，平日保持常规样式'
+    holidayCaption: '节日当天自动开启'
   },
   ...community.sheetMethods,
   goLikes() { wx.navigateTo({url:'/pages/likes/index'}); },
@@ -48,7 +47,7 @@ Page(theme.page(feedback.page({
       : [{ id: 'auto', label: '跟随节日' }, { id: 'off', label: '关闭' }];
     const holidayCaption = typeof theme.getHolidayCaption === 'function'
       ? theme.getHolidayCaption(selectedHoliday, resolvedHoliday)
-      : '将在节日当天自动开启对应装扮，平日保持常规样式';
+      : '节日当天自动开启';
     return { holidayOptions, selectedHoliday, holidayCaption };
   },
   onPageScroll(e) {

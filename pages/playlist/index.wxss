@@ -25,7 +25,7 @@
 .period-meta { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin-top: var(--space-5); }
 .period-range { color: var(--text-1); font-size: var(--font-lg); font-weight: 600; line-height: 1.5; }
 .period-count { flex: none; color: var(--text-2); font-size: var(--font-sm); }
-.copy-tip { display: flex; align-items: center; gap: 12rpx; margin-top: 20rpx; color: var(--text-3); font-size: 22rpx; line-height: 1.6; }
+.copy-tip { display: flex; justify-content: flex-end; align-items: center; gap: 12rpx; margin-top: 20rpx; color: var(--text-3); font-size: 22rpx; line-height: 1.6; }
 .copy-help { flex: 1; min-width: 0; }
 .export-action { flex: none; min-width: 118rpx; min-height: 84rpx; margin: -24rpx -8rpx -24rpx 0; padding: 0 8rpx; color: var(--accent); background: transparent; font-size: 26rpx; font-weight: 600; line-height: 84rpx; }
 .export-action::after { border: 0; }
@@ -53,7 +53,6 @@
 .cache-hint { display: block; padding-top: 40rpx; font-size: var(--font-sm); line-height: 1.7; color: var(--text-3); }
 .state { margin: 0 var(--space-5); padding: 64rpx 0 80rpx; }
 .state-title { display: block; font-size: 36rpx; font-weight: 600; line-height: 1.5; }
-.state-description { display: block; margin-top: var(--space-3); font-size: 26rpx; line-height: 1.8; color: var(--text-2); }
 .retry { margin-top: var(--space-4); min-height: 88rpx; padding: 20rpx 0; color: var(--accent); background: transparent; font-size: 26rpx; text-align: left; }
 .ornament-page { position: relative; overflow: hidden; isolation: isolate; }
 .page-ornament { position: absolute; right: -100rpx; top: calc(var(--navigation-height, 64px) + 8rpx); width: 350rpx; height: 350rpx; opacity: .12; pointer-events: none; z-index: 0; -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 40%, rgba(0,0,0,.55) 60%, transparent 85%); mask-image: linear-gradient(180deg, #000 0%, #000 40%, rgba(0,0,0,.55) 60%, transparent 85%); }

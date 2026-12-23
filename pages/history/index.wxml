@@ -7,7 +7,7 @@
     <view class="info-heading-row"><text class="info-title">历史歌单</text></view>
   </view>
   <view class="c-content history-content" bindtouchstart="onHistoryTouchStart" bindtouchmove="onHistoryTouchMove" bindtouchend="onHistoryTouchEnd" bindtouchcancel="onHistoryTouchCancel">
-    <view class="c-state" wx:if="{{loading && !years.length}}"><text class="c-title">正在读取歌单</text><text class="c-sub">请稍候。</text></view>
+    <view class="c-state" wx:if="{{loading && !years.length}}"><text class="c-title">正在读取歌单</text></view>
     <view class="c-state" wx:elif="{{error && !years.length}}"><text class="c-title">暂时无法读取</text><text class="c-sub">{{error}}</text><button class="c-link" bindtap="retry">重新加载</button></view>
     <view class="c-state" wx:elif="{{!years.length}}"><text class="c-title">暂无历史歌单</text><button class="c-link history-empty-link" bindtap="goCurrent">去看看歌单</button></view>
     <block wx:else>

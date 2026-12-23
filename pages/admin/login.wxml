@@ -3,11 +3,8 @@
 <!-- pages/admin/login.wxml -->
 <view class="login-container">
 
-  <!-- 头部图标和标题 -->
   <view class="header">
-    <text class="icon"></text>
     <text class="title">管理员验证</text>
-    <text class="desc">请输入管理员通行码</text>
   </view>
 
   <!-- 输入区域 -->
@@ -16,7 +13,8 @@
       class="code-input" id="keyboard-login" data-keyboard-target="#keyboard-login" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur"
       placeholder-class="form-placeholder"
       type="text"
-      placeholder="请输入通行码"
+      placeholder="请输入管理员通行码"
+      aria-label="管理员通行码"
       value="{{adminCode}}"
       bindinput="onCodeInput"
       password="{{!showCode}}"
@@ -40,7 +38,7 @@
 
   <!-- 底部提示 -->
   <view class="footer">
-    <text>通行码由负责人分发 · 登录后免重复登录</text>
+    <text>通行码由负责人分发，验证后保持登录</text>
   </view>
 
 </view>

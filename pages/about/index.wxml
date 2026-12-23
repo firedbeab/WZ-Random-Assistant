@@ -1,34 +1,34 @@
 <page-meta page-style="{{appearanceStyle}} {{viewportStyle}}" />
 <view class="info-page ornament-page">
   <app-navigation back parent="/pages/my/index" />
-  <image class="page-ornament" src="{{themeIcons.aboutDecor}}" mode="aspectFit" aria-hidden="true" /><image class="page-ornament motif-edge" src="{{themeIcons.aboutDecor}}" mode="aspectFit" aria-hidden="true" /><view class="info-head ornament-head">
+  <image class="page-ornament" src="{{themeIcons.aboutDecor}}" mode="aspectFit" aria-hidden="true" /><image class="page-ornament motif-edge" src="{{themeIcons.aboutDecor}}" mode="aspectFit" aria-hidden="true" /><view class="info-head ornament-head compact-head">
     <view class="info-heading-row"><text class="info-title">关于</text></view>
-    <text class="info-desc">了解工具，查看说明与管理入口。</text>
   </view>
 
   <view class="info-content">
     <view class="info-surface intro-card">
       <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideA}}" class="holiday-snow-cap" src="{{holidayAssets.snowWideA}}" mode="scaleToFill" aria-hidden="true" />
-      <text class="intro-title">WZ随机助手</text>
-      <text class="intro-content">用于校园广播站每周点歌、随机抽取与排期发布。提交通道通常在每周五 20:00 至周日 20:00 开放。</text>
-      <text class="version-label">版本 v{{appVersion}}</text>
+      <view class="intro-heading">
+        <text class="intro-title">WZ随机助手</text>
+        <text class="version-label">v{{appVersion}}</text>
+      </view>
+      <text class="intro-content">广播站每周随机抽歌，审核后发布歌单。</text>
+      <text class="intro-content">每周五 20:00 至周日 20:00 开放点歌。</text>
     </view>
 
     <view class="info-surface entry-list profile-entries">
       <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideB}}" class="holiday-snow-cap holiday-snow-cap-b" src="{{holidayAssets.snowWideB}}" mode="scaleToFill" aria-hidden="true" />
-      <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goFeedback"><view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.feedback}}" mode="aspectFit" /></view><view class="entry-text"><view class="profile-title-row"><text class="entry-label profile-entry-title">反馈中心</text><text wx:if="{{noticeLabel}}" class="new-poll-pill">{{noticeLabel}}</text></view><text class="entry-caption profile-entry-caption">使用反馈与功能投票</text></view><image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" /></button>
+      <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goFeedback"><view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.feedback}}" mode="aspectFit" /></view><view class="entry-text"><view class="profile-title-row"><text class="entry-label profile-entry-title">反馈与投票</text><text wx:if="{{noticeLabel}}" class="new-poll-pill">{{noticeLabel}}</text></view></view><image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" /></button>
       <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goHelp">
         <view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.help}}" mode="aspectFit" /></view><view class="entry-text">
           <text class="entry-label profile-entry-title">使用说明</text>
-          <text class="entry-caption profile-entry-caption">点歌规则、歌单查看与常见问题</text>
         </view>
         <image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" />
       </button>
-      <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goChangelog"><view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.changelog}}" mode="aspectFit" /></view><view class="entry-text"><text class="entry-label profile-entry-title">更新日志</text><text class="entry-caption profile-entry-caption">查看版本变化与改进</text></view><image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" /></button>
+      <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goChangelog"><view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.changelog}}" mode="aspectFit" /></view><view class="entry-text"><text class="entry-label profile-entry-title">更新日志</text></view><image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" /></button>
       <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goAdminLogin">
         <view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.admin}}" mode="aspectFit" /></view><view class="entry-text">
           <text class="entry-label profile-entry-title">管理员验证</text>
-          <text class="entry-caption profile-entry-caption">管理人员使用</text>
         </view>
         <image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" />
       </button>

@@ -1,15 +1,15 @@
 @import "../../styles/info-pages.wxss";
 
-.intro-card { padding: 40rpx; }
-.intro-title { display: block; margin-bottom: var(--space-4); font-size: 36rpx; font-weight: 600; line-height: 1.5; }
+.intro-card { padding: 28rpx; }
+.intro-heading { display: flex; align-items: baseline; gap: 16rpx; flex-wrap: wrap; margin-bottom: 12rpx; }
+.intro-title { display: block; font-size: 34rpx; font-weight: 600; line-height: 1.5; }
 .intro-content { display: block; color: var(--text-2); font-size: var(--font-md); line-height: 1.9; }
-.version-label { display: block; margin-top: var(--space-5); color: var(--text-3); font-size: var(--font-sm); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.version-label { display: block; color: var(--text-3); font-size: var(--font-sm); line-height: 1.5; font-variant-numeric: tabular-nums; }
 .entry-list { margin-top: 28rpx; padding: 0 var(--space-5); }
-.info-entry { display: flex; align-items: center; justify-content: space-between; gap: 28rpx; width: 100%; min-height: 148rpx; padding: var(--space-5) 0; box-sizing: border-box; }
+.info-entry { display: flex; align-items: center; justify-content: space-between; gap: 28rpx; width: 100%; box-sizing: border-box; }
 .info-entry + .info-entry { border-top: 1rpx solid var(--line); }
 .entry-text { min-width: 0; flex: 1; }
 .entry-label { display: block; font-size: var(--font-lg); font-weight: 600; line-height: 1.6; }
-.entry-caption { display: block; margin-top: 10rpx; color: var(--text-2); font-size: var(--font-sm); line-height: 1.7; }
 .entry-arrow { transform: rotate(-90deg); }
 /* 自然流中的底部页脚：短页贴近下沿，长页接在正文后，不遮挡内容。 */
 .info-footer { display: flex; flex-direction: column; align-items: center; flex: none; margin-top: auto; padding: 36rpx var(--space-5) var(--space-1); text-align: center; color: var(--text-3); }

@@ -9,6 +9,37 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
+test('单行菜单保留消息提醒，紧凑页头和右上装饰独立定位', () => {
+  for (const name of ['my', 'about', 'changelog', 'help']) {
+    const xml = read(`pages/${name}/index.wxml`);
+    assert.match(xml, /class="info-head [^"]*compact-head/);
+    assert.doesNotMatch(xml, /info-desc|profile-entry-caption/);
+    if (name === 'my' || name === 'about') {
+      assert.match(xml, /class="new-poll-pill">{{noticeLabel}}/);
+      assert.equal((xml.match(/class="[^"]* profile-entry"/g) || []).length, 4);
+    }
+  }
+  const css = read('styles/info-pages.wxss');
+  assert.match(css, /(?:^|})\s*\.page-ornament\s*\{[^}]*position:\s*absolute/);
+  assert.doesNotMatch(css, /\.info-heading-row[^{}]*\{[^}]*position:\s*absolute/);
+});
+
+test('保留输入限制、隐私提醒和长按操作，入选详情只标一次期次', () => {
+  const home = read('pages/index/index.wxml');
+  assert.match(home, /提交后不可修改/);
+  assert.match(home, /bindtap="openShareDrawer"/);
+  const feedback = read('pages/feedback/index.wxml');
+  assert.match(feedback, /请勿填写密码、手机号/);
+  assert.match(feedback, /截止前可以修改选择/);
+  assert.match(feedback, /hasUnreadReply/);
+  const playlist = read('pages/playlist/index.wxml');
+  assert.match(playlist, /wx:if="{{playlistTotal > 0}}">长按曲目复制/);
+  assert.match(playlist, /bindlongpress="copyItem"/);
+  const detail = read('pages/likes/index.wxml');
+  assert.equal((detail.match(/detail\.placement\.periodDate/g) || []).length, 1);
+  assert.match(detail, /wx:if="{{detail\.kind === 'likes'}}"><text>所属期次/);
+});
+
 test('poll-badge: 首页红点、我的/关于引导与进入功能投票后自动切换并清零，数据域隔离', () => {
   const storage = new Map();
   let mode = 'prod';

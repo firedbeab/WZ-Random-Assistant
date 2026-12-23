@@ -6,7 +6,6 @@
       <view class="brand">
         <view class="dice" style="{{diceShakeStyle}}" bindtap="onSecretDiceTap" aria-label="{{easterEntryLeek ? '大葱彩蛋' : (holidayTheme === 'christmas' ? '圣诞树彩蛋' : '骰子彩蛋')}}"><image wx:if="{{easterEntryLeek}}" class="leek-icon" src="/assets/icons/leek.svg" mode="aspectFit" aria-hidden="true" /><image wx:elif="{{holidayTheme === 'christmas' && holidayAssets.tree}}" class="holiday-tree-icon" src="{{holidayAssets.tree}}" mode="aspectFit" aria-hidden="true" /><text wx:else>🎲</text></view>
         <text class="brand-name">WZ随机助手</text>
-        <text wx:if="{{holidayTheme === 'christmas' && holidayConfig}}" class="holiday-brand-chip">{{holidayConfig.chipLabel}}</text>
       </view>
 
       <button class="text-button admin-link" wx:if="{{userInfo.role === 'admin' || userInfo.role === 'superadmin'}}" bindtap="goAdmin" hover-class="text-pressed"><text>管理后台 ›</text><view wx:if="{{hasAdminNotice}}" class="admin-link-dot" aria-label="后台有待处理事项"></view></button>
@@ -26,7 +25,6 @@
     </block>
     <block wx:else>
       <text class="hero-title loading-title">{{statusError ? '状态暂时未能加载' : '正在获取本周状态…'}}</text>
-      <text class="hero-description">{{statusError ? '请刷新重试，也可以先查看已发布歌单。' : '查看点歌开放时间和本期歌单'}}</text>
       <button wx:if="{{statusError}}" class="text-button retry-link" bindtap="onPullDownRefresh">刷新重试 ›</button>
     </block>
   </view>
@@ -35,18 +33,17 @@
       <!-- 四个字段及其长度、提交接口和隐藏彩蛋规则均保留。 -->
       <view class="request-card" wx:if="{{canSubmit && !hasSubmitted && !schedulePublished}}">
         <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideA}}" class="holiday-snow-cap" src="{{holidayAssets.snowWideA}}" mode="scaleToFill" aria-hidden="true" />
-        <view class="section-heading">
-          <text class="section-title">填写点歌信息</text>
-          <button class="share-link-trigger" bindtap="openShareDrawer" hover-class="share-trigger-pressed">识别分享链接</button>
-        </view>
         <view class="field-group">
-          <text class="field-label">验证码</text>
+          <text class="field-label">本周验证码</text>
           <view class="input-shell {{focusedField === 'weeklyCode' ? 'is-focused' : ''}}">
-            <input class="form-input num" placeholder-class="home-placeholder" placeholder="输入本周验证码" value="{{weeklyCode}}" data-field="weeklyCode" id="keyboard-weeklyCode" data-keyboard-target="#keyboard-weeklyCode" bindinput="onInput" bindfocus="onFieldFocus" bindblur="onFieldBlur" maxlength="20" aria-label="本周验证码"  cursor-spacing="24" adjust-position="{{false}}" />
+            <input class="form-input num" placeholder-class="home-placeholder" value="{{weeklyCode}}" data-field="weeklyCode" id="keyboard-weeklyCode" data-keyboard-target="#keyboard-weeklyCode" bindinput="onInput" bindfocus="onFieldFocus" bindblur="onFieldBlur" maxlength="20" aria-label="本周验证码"  cursor-spacing="24" adjust-position="{{false}}" />
           </view>
         </view>
         <view class="field-group">
-          <text class="field-label">歌名</text>
+          <view class="section-heading">
+            <text class="field-label">歌名</text>
+            <button class="share-link-trigger" bindtap="openShareDrawer" hover-class="share-trigger-pressed">识别分享链接</button>
+          </view>
           <view class="input-shell {{focusedField === 'title' ? 'is-focused' : ''}}">
             <input class="form-input" placeholder-class="home-placeholder" placeholder="{{holidayTheme === 'christmas' && holidayConfig ? holidayConfig.songPlaceholder : '例如：稻香'}}" value="{{title}}" data-field="title" id="keyboard-title" data-keyboard-target="#keyboard-title" bindinput="onInput" bindfocus="onFieldFocus" bindblur="onFieldBlur" maxlength="50" aria-label="歌名"  cursor-spacing="24" adjust-position="{{false}}" />
           </view>
@@ -70,7 +67,6 @@
       </view>
       <view class="submitted-card" wx:elif="{{hasSubmitted && !schedulePublished}}">
         <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideB}}" class="holiday-snow-cap holiday-snow-cap-b" src="{{holidayAssets.snowWideB}}" mode="scaleToFill" aria-hidden="true" />
-        <text class="card-eyebrow">你的点歌</text>
         <text class="submitted-song" user-select>{{submittedTitle}}</text>
         <text class="submitted-singer" wx:if="{{submittedSinger}}" user-select>{{submittedSinger}}</text>
         <view class="submitted-note" wx:if="{{submittedNote}}">
@@ -100,7 +96,7 @@
       <view class="waiting-card" wx:elif="{{!canSubmit && !hasSubmitted}}">
         <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideB}}" class="holiday-snow-cap holiday-snow-cap-b" src="{{holidayAssets.snowWideB}}" mode="scaleToFill" aria-hidden="true" />
         <text class="section-title">{{scheduleLoadFailed ? '本期歌单暂时未能加载' : '本期歌单尚未发布'}}</text>
-        <text class="card-description">{{scheduleLoadFailed ? '请刷新重试，或进入歌单页查看。' : (beforeOpening ? '开放后可以在这里提交点歌，也可以先听听往期。' : '等待随机抽取与管理员审核，可以先看看往期歌单。')}}</text>
+        <text class="card-description" wx:if="{{!scheduleLoadFailed && !beforeOpening}}">周日 20:00 抽取，审核后发布。</text>
         <button wx:if="{{scheduleLoadFailed}}" class="text-button retry-link" bindtap="onPullDownRefresh">刷新重试 ›</button>
       </view>
     </block>
@@ -109,7 +105,7 @@
       <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowEntry}}" class="holiday-snow-cap holiday-snow-cap-entry" src="{{holidayAssets.snowEntry}}" mode="scaleToFill" aria-hidden="true" />
       <view class="entry-icon"><image class="entry-icon-image" src="{{themeIcons.musicList}}" mode="aspectFit" aria-hidden="true" /></view>
       <view class="entry-content">
-        <text class="entry-title">查看已发布歌单</text>
+        <text class="entry-title">已发布歌单</text>
       </view>
       <text class="entry-arrow">›</text>
     </button>
@@ -125,7 +121,6 @@
     </view>
     <view class="result-msg" wx:if="{{statusMsg}}">{{statusMsg}}</view>
     <view class="opening-note" wx:if="{{statusReady && !canSubmit && !hasSubmitted && !statusError}}">每周五 20:00 至周日 20:00 开放点歌</view>
-    <view class="holiday-home-whisper" wx:if="{{holidayTheme === 'christmas' && holidayConfig}}">{{holidayConfig.homeWhisper}}</view>
   </view>
   <view class="home-footer">
 
@@ -136,13 +131,12 @@
   <view class="share-drawer" catchtap="shareDrawerNoop" bindtouchstart="onShareDrawerTouchStart" bindtouchend="onShareDrawerTouchEnd">
     <view class="share-drawer-handle" data-drawer-drag="true" catchtouchmove="shareDrawerNoop" />
     <view class="share-drawer-head" data-drawer-drag="true" catchtouchmove="shareDrawerNoop">
-      <text class="share-drawer-title" data-drawer-drag="true" catchtouchmove="shareDrawerNoop">{{shareStep === 'preview' ? '核对并调整识别结果' : '识别歌曲分享链接'}}</text>
-      <text class="share-drawer-desc" data-drawer-drag="true" catchtouchmove="shareDrawerNoop">{{shareStep === 'preview' ? '可直接修改，或点击下方词块快速替换填入。' : '请从音乐软件复制分享文案后，粘贴到下方文本框。'}}</text>
+      <text class="share-drawer-title" data-drawer-drag="true" catchtouchmove="shareDrawerNoop">{{shareStep === 'preview' ? '核对识别结果' : '识别分享链接'}}</text>
     </view>
     <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="share-drawer-scroll">
       <view wx:if="{{shareStep === 'input'}}" class="share-drawer-body">
         <view class="input-shell share-paste-shell {{focusedKeyboardId === '#keyboard-share-raw' ? 'is-focused' : ''}}">
-          <textarea class="share-paste-textarea" id="keyboard-share-raw" data-keyboard-target="#keyboard-share-raw" data-keyboard-layer="overlay" value="{{shareRawText}}" bindinput="onShareRawInput" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" placeholder="例如：分享周杰伦的单曲《稻香》https://..." placeholder-class="home-placeholder" maxlength="400" fixed="{{true}}" adjust-position="{{false}}" cursor-spacing="24" />
+          <textarea class="share-paste-textarea" id="keyboard-share-raw" data-keyboard-target="#keyboard-share-raw" data-keyboard-layer="overlay" value="{{shareRawText}}" bindinput="onShareRawInput" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" placeholder="粘贴音乐软件的分享文案或链接" aria-label="分享文案或链接" placeholder-class="home-placeholder" maxlength="400" fixed="{{true}}" adjust-position="{{false}}" cursor-spacing="24" />
         </view>
         <text class="share-hint-error" wx:if="{{shareError}}">{{shareError}}</text>
       </view>

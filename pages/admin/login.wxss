@@ -13,13 +13,7 @@ page {
 
 .header {
   text-align: center;
-  margin-bottom: 80rpx;
-}
-
-.header .icon {
-  font-size: 100rpx;
-  display: block;
-  margin-bottom: 20rpx;
+  margin-bottom: 48rpx;
 }
 
 .header .title {
@@ -27,12 +21,6 @@ page {
   font-weight: bold;
   color: var(--text-1);
   display: block;
-  margin-bottom: 10rpx;
-}
-
-.header .desc {
-  font-size: 26rpx;
-  color: var(--text-2);
 }
 
 
@@ -44,7 +32,7 @@ page {
   padding: 0 28rpx;
   border-radius: 16rpx;
   border: 2rpx solid var(--line);
-  margin-bottom: 60rpx;
+  margin-bottom: 32rpx;
   display: flex;
   align-items: center;
   box-shadow: var(--shadow-sm);

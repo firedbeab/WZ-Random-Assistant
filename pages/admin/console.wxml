@@ -71,9 +71,9 @@
 
   <block wx:if="{{mode === 'counters'}}">
     <block wx:if="{{!counterDetail}}">
-      <view class="card tappable" wx:for="{{counters}}" wx:key="_id" bindtap="openCounter" data-week="{{item._id}}">
-        <view class="row"><text class="item-title">{{item._id}}</text><text class="counter-num">{{item.count || 0}}</text></view>
-        <text class="muted">点击查看状态构成并调整</text>
+      <view class="card tappable row" wx:for="{{counters}}" wx:key="_id" bindtap="openCounter" data-week="{{item._id}}" aria-role="button" aria-label="{{item._id}}，计数 {{item.count || 0}}，查看状态构成并调整">
+        <text class="item-title grow">{{item._id}}</text><text class="counter-num">{{item.count || 0}}</text>
+        <image class="counter-arrow" src="{{themeIcons.chevronRight}}" mode="aspectFit" aria-hidden="true" />
       </view>
       <view class="empty" wx:if="{{!loading && counters.length === 0}}">暂无计数器</view>
     </block>

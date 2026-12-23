@@ -6,11 +6,9 @@ const HOLIDAY_THEMES = [
   {
     id: 'christmas',
     label: '圣诞节',
-    chipLabel: '圣诞限定',
     greeting: '圣诞快乐',
     dateLabel: '12.24–12.25',
     songPlaceholder: '例如：Last Christmas / 圣诞星',
-    homeWhisper: '愿今晚广播里的歌，刚好温暖你',
     playlistSign: 'Merry Christmas · 祝你冬日平安喜乐',
     aboutWhisper: '圣诞快乐，愿下一首歌刚好温暖你',
     matchesBjDate(month, day) {
@@ -51,12 +49,10 @@ function getHolidayConfig(holidayId, nowMs = Date.now()) {
   return {
     id: item.id,
     label: item.label,
-    chipLabel: item.chipLabel,
     greeting: item.greeting,
     dateLabel: item.dateLabel,
     homeTitle: typeof item.homeTitle === 'function' ? item.homeTitle(month, day) : item.greeting,
     songPlaceholder: item.songPlaceholder,
-    homeWhisper: item.homeWhisper,
     playlistSign: item.playlistSign,
     aboutWhisper: item.aboutWhisper
   };
@@ -74,8 +70,8 @@ function getHolidayCaption(pref = 'auto', resolvedId = '') {
   if (pref === 'off') return '已关闭所有节日装扮与特效';
   if (pref === 'auto') {
     const active = findHoliday(resolvedId);
-    if (active) return `当前为${active.label}期间（${active.dateLabel}），已自动开启限定装扮`;
-    return '将在节日当天自动开启对应装扮，平日保持常规样式';
+    if (active) return `${active.label} · ${active.dateLabel}`;
+    return HOLIDAY_THEMES.map(item => `${item.label} · ${item.dateLabel}`).join('　');
   }
   const pinned = findHoliday(pref);
   if (pinned) return `已固定展示「${pinned.label}」装扮，随时可切回跟随节日或关闭`;

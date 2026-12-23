@@ -18,7 +18,7 @@
 
     <view class="field">
       <text class="field-label">{{isChangelog ? '更新内容' : '详细说明'}}</text>
-      <textarea class="content-input {{focusedKeyboardId === '#keyboard-help-content' ? 'is-focused' : ''}}" value="{{content}}" bindinput="onContentInput" maxlength="5000" placeholder="输入详细内容，支持换行和分段" placeholder-class="form-placeholder" id="keyboard-help-content" data-keyboard-target="#keyboard-help-content" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" auto-height></textarea>
+      <textarea class="content-input {{focusedKeyboardId === '#keyboard-help-content' ? 'is-focused' : ''}}" value="{{content}}" bindinput="onContentInput" maxlength="5000" placeholder="支持换行和分段" placeholder-class="form-placeholder" id="keyboard-help-content" data-keyboard-target="#keyboard-help-content" bindfocus="onKeyboardFieldFocus" bindblur="onKeyboardFieldBlur" adjust-position="{{false}}" cursor-spacing="24" auto-height></textarea>
       <text class="field-count">{{content.length}}/5000</text>
     </view>
   </view>
@@ -27,7 +27,7 @@
     <view class="image-heading">
       <view>
         <text class="field-label">{{isChangelog ? '更新配图' : '说明图片'}}</text>
-        <text class="image-subtitle">每条最多10张，可分批添加；超过2MB将自动压缩</text>
+        <text class="image-subtitle">可分批添加，超过 2 MB 自动压缩</text>
       </view>
       <text class="image-total">{{images.length}}/10</text>
     </view>
@@ -59,7 +59,7 @@
         </view>
       </block>
     </view>
-    <text class="preview-image-hint" wx:if="{{images.length > 4}}">共 {{images.length}} 张，点开后可左右滑动查看全部图片</text>
+    <text class="preview-image-hint" wx:if="{{images.length > 4}}">点开图片后可左右滑动</text>
   </view>
 
   <view class="bottom-spacer"></view>
