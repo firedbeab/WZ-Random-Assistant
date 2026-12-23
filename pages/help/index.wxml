@@ -20,7 +20,8 @@
       <text class="info-state-title">暂无使用说明</text>
     </view>
 
-    <view class="article-list info-surface" wx:else>
+    <view class="article-list info-surface holiday-snow-host" wx:else>
+      <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideA}}" class="holiday-snow-cap" src="{{holidayAssets.snowWideA}}" mode="scaleToFill" aria-hidden="true" />
       <view class="article-card {{expandedId === item._id ? 'expanded' : ''}}" wx:for="{{articles}}" wx:key="_id">
         <button class="article-header info-button" hover-class="info-pressed" bindtap="toggleArticle" data-id="{{item._id}}" aria-expanded="{{expandedId === item._id}}">
           <view class="article-heading">
@@ -79,4 +80,5 @@
     </view>
   </view>
 </view>
+<holiday-overlay id="holidayOverlay" wx:if="{{holidayTheme === 'christmas'}}" dark="{{appearanceMode === 'dark'}}" subdued />
 <include src="../../templates/feedback.wxml" />

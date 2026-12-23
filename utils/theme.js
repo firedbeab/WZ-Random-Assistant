@@ -231,6 +231,12 @@ function viewportStyle(metrics, keyboard = 0, pageSpace = 0) {
   const sheetHeight = Math.max(72, metrics.height - keyboard - metrics.nav - 220);
   return '--window-height:' + metrics.height + 'px;--keyboard-inset:' + keyboard + 'px;--keyboard-page-space:' + pageSpace + 'px;--sheet-scroll-height:' + sheetHeight + 'px;--feedback-top:' + (metrics.nav + 12) + 'px;--navigation-height:' + metrics.nav + 'px;';
 }
+// 仅在有飘雪的页面注册滚动回调，管理页面不监听滚动。
+function onHolidayScroll(event) {
+  if (this.data.holidayTheme !== 'christmas' || !this._appearanceVisible) return;
+  const overlay = this.selectComponent('#holidayOverlay');
+  if (overlay && typeof overlay.setScrollTop === 'function') overlay.setScrollTop(event.scrollTop);
+}
 function page(definition) {
   const result = { ...definition, data: { ...viewData(), focusedKeyboardId: '', ...definition.data } };
   function updateKeyboard(page, metrics, height) {
@@ -357,4 +363,4 @@ function component(definition) {
     }
   } };
 }
-module.exports = { getTokens, cssVariables, getState, getNativeColors, start, refreshSystem, subscribe, setPreference, flushPreference, page, component, STORAGE_KEY, getHolidayOptions: holiday.getHolidayOptions, getHolidayCaption: holiday.getHolidayCaption };
+module.exports = { getTokens, cssVariables, getState, getNativeColors, start, refreshSystem, subscribe, setPreference, flushPreference, page, component, onHolidayScroll, STORAGE_KEY, getHolidayOptions: holiday.getHolidayOptions, getHolidayCaption: holiday.getHolidayCaption };

@@ -53,6 +53,6 @@
     <view class="c-sheet-actions"><button class="c-secondary" bindtap="closeSheet">完成</button></view>
   </view>
 </view>
-<holiday-overlay id="holidayOverlay" />
+<holiday-overlay id="holidayOverlay" wx:if="{{holidayTheme === 'christmas'}}" dark="{{appearanceMode === 'dark'}}" />
 <privacy-popup id="privacyPopup" />
 <include src="../../templates/admin-feedback.wxml" />

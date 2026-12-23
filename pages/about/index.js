@@ -21,10 +21,7 @@ Page(theme.page(feedback.notifications({
 
   goFeedback() { wx.navigateTo({ url: '/pages/feedback/index' }); },
   goChangelog() { wx.navigateTo({ url: '/pages/changelog/index' }); },
-  onPageScroll(e) {
-    const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
-    if (overlay && typeof overlay.setScrollTop === 'function') overlay.setScrollTop(e && e.scrollTop);
-  },
+  onPageScroll: theme.onHolidayScroll,
   tapHolidayTree() {
     if (this.data.holidayTheme !== 'christmas') return;
     const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;

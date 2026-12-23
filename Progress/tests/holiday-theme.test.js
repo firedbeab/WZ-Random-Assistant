@@ -153,12 +153,21 @@ test('theme persists holiday preference, broadcasts changes, and preserves palet
 });
 
 test('holiday-overlay is mounted only on ordinary user pages and never on admin pages', () => {
-  const userPages = ['pages/index/index', 'pages/playlist/index', 'pages/my/index', 'pages/about/index'];
+  const routes = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).pages;
+  const userPages = routes.filter(route => !route.startsWith('pages/admin/'));
+  const mainPages = ['pages/index/index', 'pages/playlist/index', 'pages/my/index', 'pages/about/index'];
   for (const page of userPages) {
     const json = JSON.parse(fs.readFileSync(path.join(root, page + '.json'), 'utf8'));
     const wxml = fs.readFileSync(path.join(root, page + '.wxml'), 'utf8');
     assert.ok(json.usingComponents && json.usingComponents['holiday-overlay'], `${page}.json missing holiday-overlay`);
-    assert.ok(wxml.includes('<holiday-overlay id="holidayOverlay"'), `${page}.wxml missing holiday-overlay`);
+    const overlays = wxml.match(/<holiday-overlay\b[^>]*\/>/g) || [];
+    assert.equal(overlays.length, 1, page);
+    assert.match(overlays[0], /id="holidayOverlay" wx:if="{{holidayTheme === 'christmas'}}"/, page);
+    assert.match(overlays[0], /dark="{{appearanceMode === 'dark'}}"/, page);
+    assert.equal(overlays[0].includes('subdued'), !mainPages.includes(page), page);
+    assert.match(wxml, /class="holiday-snow-cap\b/, page);
+    const js = /\/(help|changelog)\//.test(page) ? 'utils/article-reader.js' : page + '.js';
+    assert.match(fs.readFileSync(path.join(root, js), 'utf8'), /onPageScroll: theme.onHolidayScroll/, js);
   }
 
   const myWxml = fs.readFileSync(path.join(root, 'pages/my/index.wxml'), 'utf8');
@@ -174,4 +183,52 @@ test('holiday-overlay is mounted only on ordinary user pages and never on admin 
       assert.ok(!content.includes('holiday-overlay'), `admin page must not include holiday-overlay: ${file}`);
     }
   }
+});
+
+test('后台仅审核、验证码的非空列表有静态积雪，其他管理页无装饰', () => {
+  const dir = path.join(root, 'pages/admin');
+  for (const name of fs.readdirSync(dir).filter(file => file.endsWith('.wxml'))) {
+    const xml = fs.readFileSync(path.join(dir, name), 'utf8');
+    if (name !== 'admin.wxml') {
+      assert.doesNotMatch(xml, /holiday-snow|holidayAssets/, name);
+      continue;
+    }
+    const audit = xml.indexOf('class="tab-panel" wx:if="{{currentTab === \'audit\'}}"');
+    const codes = xml.indexOf('class="tab-panel" wx:elif="{{currentTab === \'codes\'}}"');
+    const next = xml.indexOf('class="tab-panel"', codes + 1);
+    assert.ok(audit >= 0 && codes > audit && next > codes);
+    assert.match(xml.slice(audit, codes), /wx:elif="{{schedule}}"[\s\S]*holidayTheme === 'christmas' && holidayAssets.snowWideB/);
+    assert.match(xml.slice(codes, next), /codeList.length && holidayTheme === 'christmas' && holidayAssets.snowEntry/);
+    assert.equal((xml.match(/class="holiday-snow-cap\b/g) || []).length, 2);
+  }
+});
+
+test('仅前台开启圣诞装扮时转发滚动，页面隐藏暂停飘雪', () => {
+  const { theme } = makeThemeFixture();
+  const offsets = [];
+  const page = {
+    _appearanceVisible: true,
+    data: { holidayTheme: '' },
+    selectComponent(id) {
+      assert.equal(id, '#holidayOverlay');
+      return { setScrollTop: value => offsets.push(value) };
+    }
+  };
+  theme.onHolidayScroll.call(page, { scrollTop: 5 });
+  page.data.holidayTheme = 'christmas';
+  theme.onHolidayScroll.call(page, { scrollTop: 32 });
+  page._appearanceVisible = false;
+  theme.onHolidayScroll.call(page, { scrollTop: 80 });
+  assert.deepEqual(offsets, [32]);
+  let component;
+  const prefix = path.join(root, 'components/holiday-overlay/holiday-overlay');
+  vm.runInNewContext(fs.readFileSync(prefix + '.js', 'utf8'), { Component: def => { component = def; } });
+  const overlay = { data: { ...component.data }, setData(patch) { Object.assign(this.data, patch); } };
+  component.pageLifetimes.hide.call(overlay);
+  assert.equal(overlay.data.paused, true);
+  component.pageLifetimes.show.call(overlay);
+  assert.equal(overlay.data.paused, false);
+  const css = fs.readFileSync(prefix + '.wxss', 'utf8');
+  assert.match(css, /\.is-paused \.snow-pellet\s*\{[^}]*animation-play-state: paused/);
+  assert.match(css, /\.holiday-overlay\s*\{[^}]*pointer-events: none/);
 });

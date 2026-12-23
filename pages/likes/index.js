@@ -3,6 +3,7 @@ const likesTabSwipe=createTabSwipe({stateKey:'_touch',canStart(){return !this.da
 function monthNow(){return new Date(Date.now()+8*3600000).toISOString().slice(0,7);}
 function months(){const d=new Date(monthNow()+'-01T00:00:00Z');return Array.from({length:7},(_,i)=>{const n=new Date(d);n.setUTCMonth(n.getUTCMonth()-i);return n.toISOString().slice(0,7);});}
 Page(theme.page(feedback.page({
+ onPageScroll: theme.onHolidayScroll,
  data:{months:months(),month:monthNow(),monthIndex:0,monthStages:['init'],monthSlideClass:'',panelAnim:'',tab:'submissions',entries:[],groups:[],panels:[0],loading:true,error:'',hasMore:false,offset:0,sheet:'',sheetClosing:false,detail:null,busy:false},
  ...community.sheetMethods,
  onLoad(options={}){this._alive=true;this._cache=new Map();this._prefetching=new Set();this._expanded={};if(options.tab==='likes')this.setData({tab:'likes'});this.load();},

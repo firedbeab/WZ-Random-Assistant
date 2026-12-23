@@ -3,6 +3,7 @@ const feedback = require('../../utils/admin-feedback');
 const community = require('../../utils/community');
 const pollBadge = require('../../utils/poll-badge');
 Page(theme.page(feedback.page({
+ onPageScroll: theme.onHolidayScroll,
  data: { entries: [], loading: true, error: '', offset: 0, hasMore: false, sheet: '', sheetClosing: false, detail: null, busy: false, status: '', statuses: [{id:'',label:'全部'},{id:'received',label:'已收到'},{id:'handling',label:'处理中'},{id:'done',label:'已处理'}] },
  ...community.sheetMethods,
  onLoad() { this._alive = true; },

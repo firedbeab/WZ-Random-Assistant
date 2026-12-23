@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "使用说明",
   "usingComponents": {
+    "holiday-overlay": "../../components/holiday-overlay/holiday-overlay",
     "app-navigation": "../../components/app-navigation/app-navigation"
   },
   "navigationStyle": "custom",

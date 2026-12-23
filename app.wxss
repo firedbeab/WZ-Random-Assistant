@@ -46,6 +46,7 @@ button[disabled]:not([type]) {
 }
 
 /* 卡片顶边位于雪堆高度的 60%，透明区域不占布局也不接管点击。 */
+.holiday-snow-host { position: relative; }
 .holiday-snow-cap {
   position: absolute;
   left: 2rpx;

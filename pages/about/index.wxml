@@ -12,8 +12,7 @@
         <text class="intro-title">WZ随机助手</text>
         <text class="version-label">v{{appVersion}}</text>
       </view>
-      <text class="intro-content">广播站每周随机抽歌，审核后发布歌单。</text>
-      <text class="intro-content">每周五 20:00 至周日 20:00 开放点歌。</text>
+      <text class="intro-content">用于校园广播站每周点歌、随机抽取与排期发布。提交通道通常在每周五 20:00 至周日 20:00 开放。</text>
     </view>
 
     <view class="info-surface entry-list profile-entries">
@@ -44,6 +43,6 @@
   </view>
 </view>
 
-<holiday-overlay id="holidayOverlay" />
+<holiday-overlay id="holidayOverlay" wx:if="{{holidayTheme === 'christmas'}}" dark="{{appearanceMode === 'dark'}}" />
 <privacy-popup id="privacyPopup"></privacy-popup>
 <include src="../../templates/feedback.wxml" />

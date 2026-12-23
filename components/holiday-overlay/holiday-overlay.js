@@ -1,5 +1,3 @@
-const theme = require('../../utils/theme');
-
 function makePellet(id, left, size, dur, delay, drift, opacity) {
   return {
     id,
@@ -40,8 +38,14 @@ const NEAR_PELLETS = [
 const CONFETTI_COLORS = ['#c84b31', '#2e7d52', '#d4a238', '#e69b56', '#5b9bd5'];
 const FESTIVE_COLORS = ['#e6b43c', '#e0614c', '#5ca87a', '#f2f7fc'];
 
-Component(theme.component({
+// 页面只在圣诞装扮生效时挂载，组件无须再订阅整套主题和图标。
+Component({
+  properties: {
+    dark: Boolean,
+    subdued: Boolean
+  },
   data: {
+    paused: false,
     farPellets: FAR_PELLETS,
     midPellets: MID_PELLETS,
     nearPellets: NEAR_PELLETS,
@@ -49,6 +53,10 @@ Component(theme.component({
     midStyle: '',
     nearStyle: '',
     bursts: []
+  },
+  pageLifetimes: {
+    hide() { this.setData({ paused: true }); },
+    show() { if (this.data.paused) this.setData({ paused: false }); }
   },
   lifetimes: {
     attached() {
@@ -82,7 +90,7 @@ Component(theme.component({
       });
     },
     setScrollTop(scrollTop) {
-      if (!this._mounted || this.data.holidayTheme !== 'christmas') return;
+      if (!this._mounted || this.data.paused) return;
       const now = Date.now();
       const elapsed = now - (this._lastScrollTs || 0);
       if (elapsed >= 48) {
@@ -97,7 +105,7 @@ Component(theme.component({
       if (!this._scrollTimer) {
         this._scrollTimer = setTimeout(() => {
           this._scrollTimer = null;
-          if (!this._mounted || this.data.holidayTheme !== 'christmas') return;
+          if (!this._mounted || this.data.paused) return;
           this._lastScrollTs = Date.now();
           const next = this._pendingScrollTop;
           this._pendingScrollTop = null;
@@ -106,7 +114,7 @@ Component(theme.component({
       }
     },
     burst(kind = 'festive') {
-      if (!this._mounted || this.data.holidayTheme !== 'christmas') return;
+      if (!this._mounted || this.data.paused) return;
       const seq = this._burstSeq = (this._burstSeq || 0) + 1;
       const items = [];
       if (kind === 'confetti') {
@@ -157,4 +165,4 @@ Component(theme.component({
       }, 1350);
     }
   }
-}));
+});

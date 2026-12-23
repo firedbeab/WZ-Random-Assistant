@@ -3,7 +3,6 @@ const { navigationLayout } = require('../../utils/navigation-layout');
 
 Component(theme.component({
   properties: {
-    title: { type: String, value: 'WZ随机助手' },
     back: { type: Boolean, value: false },
     parent: { type: String, value: '/pages/index/index' },
     variant: { type: String, value: 'closed' }

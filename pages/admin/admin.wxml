@@ -28,6 +28,9 @@
     <view class="state-message" wx:if="{{auditLoading && !schedule}}"><text>正在加载排期…</text></view>
     <view class="state-message" wx:elif="{{auditError}}"><text>排期加载失败</text><text class="hint">{{auditError}}</text><button class="text-button" bindtap="retryPlaylist">重新加载</button></view>
     <block wx:elif="{{schedule}}">
+      <view class="holiday-snow-host" wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideB}}">
+        <image class="holiday-snow-cap holiday-snow-cap-b" src="{{holidayAssets.snowWideB}}" mode="scaleToFill" aria-hidden="true" />
+      </view>
       <view class="playlist-card">
         <block wx:for="{{['周一','周二','周三','周四','周五']}}" wx:key="*this" wx:for-index="dayIdx">
           <view class="day-section">
@@ -51,6 +54,9 @@
   </view>
   <view class="tab-panel" wx:elif="{{currentTab === 'codes'}}">
     <view class="audit-tools"><text>发布后不可修改或删除</text><view class="code-actions"><button class="text-button accent" bindtap="onGenerateCode">自动生成</button><button class="text-button accent" bindtap="onAddCode">添加</button></view></view>
+    <view class="holiday-snow-host" wx:if="{{codeList.length && holidayTheme === 'christmas' && holidayAssets.snowEntry}}">
+      <image class="holiday-snow-cap holiday-snow-cap-entry" src="{{holidayAssets.snowEntry}}" mode="scaleToFill" aria-hidden="true" />
+    </view>
     <view class="code-card" wx:if="{{codeList.length}}"><view class="code-item" wx:for="{{codeList}}" wx:key="_id"><view class="code-top"><text class="code-value" bindlongpress="onCopyCode" data-code="{{item.code}}">{{item.code}}</text><text class="status-tag {{item.is_published ? 'tag-published' : ''}}">{{item.is_published ? '已发布' : '草稿'}}</text></view><view class="code-meta"><text>有效至 {{item.expire_date}}</text><text>长按复制</text></view><view class="code-actions-row" wx:if="{{!item.is_published}}"><button class="text-button" bindtap="onEditCode" data-id="{{item._id}}" data-code="{{item.code}}" data-expire-date="{{item.expire_date}}">编辑</button><button class="text-button danger-text" bindtap="onDeleteCode" data-id="{{item._id}}">删除</button><button class="small-primary" bindtap="onPublishCode" data-id="{{item._id}}">发布</button></view></view></view><view class="state-message" wx:else><text>暂无验证码</text><text class="hint">{{isTestMode ? '正式环境每周五 2:00 会自动生成本周验证码；测试环境请手动生成或添加。' : '每周五 2:00 会自动生成本周验证码，也可提前生成或手动添加。'}}</text></view>
   </view>
   <view class="tab-panel" wx:elif="{{currentTab === 'test'}}">

@@ -19,6 +19,7 @@ const feedbackTabSwipe = createTabSwipe({
   }
 });
 Page(theme.page(feedback.page({
+  onPageScroll: theme.onHolidayScroll,
   data: { appVersion: APP_VERSION, tab: 'feedback', categories: ['使用问题', '功能建议', '其他'], category: '使用问题', content: '',
     version: APP_VERSION, isTestMode: isTestMode(), entries: [], polls: [], loading: true, error: '', hasMore: false, offset: 0,
     sheet: '', sheetClosing: false, dirty: false, busy: false, detail: null, endedExpanded:false, activePolls:[], endedPolls:[],

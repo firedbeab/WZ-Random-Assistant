@@ -87,7 +87,7 @@
   </view>
 </view>
 
-<holiday-overlay id="holidayOverlay" />
+<holiday-overlay id="holidayOverlay" wx:if="{{holidayTheme === 'christmas'}}" dark="{{appearanceMode === 'dark'}}" />
 <playlist-export id="playlistExport" bind:visibility="onExportVisibility" bind:stale="onExportStale" />
 <!-- 隐私协议弹窗 -->
 <privacy-popup id="privacyPopup"></privacy-popup>

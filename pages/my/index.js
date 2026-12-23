@@ -50,10 +50,7 @@ Page(theme.page(feedback.page({
       : '节日当天自动开启';
     return { holidayOptions, selectedHoliday, holidayCaption };
   },
-  onPageScroll(e) {
-    const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
-    if (overlay && typeof overlay.setScrollTop === 'function') overlay.setScrollTop(e && e.scrollTop);
-  },
+  onPageScroll: theme.onHolidayScroll,
   onShow() {
     const state = theme.getState();
     const unseen = typeof pollBadge.hasUnseenPoll === 'function' ? pollBadge.hasUnseenPoll() : false;

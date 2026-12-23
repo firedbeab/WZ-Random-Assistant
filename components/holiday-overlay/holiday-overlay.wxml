@@ -1,4 +1,4 @@
-<view wx:if="{{holidayTheme === 'christmas'}}" class="holiday-overlay {{appearanceMode === 'dark' ? 'is-dark' : ''}}" aria-hidden="true">
+<view class="holiday-overlay {{dark ? 'is-dark' : 'is-light'}} {{subdued ? 'is-subdued' : ''}} {{paused ? 'is-paused' : ''}}" aria-hidden="true">
   <view class="snow-layer snow-layer-far" style="{{farStyle}}">
     <view wx:for="{{farPellets}}" wx:key="id" class="snow-pellet snow-pellet-far" style="{{item.style}}" />
   </view>

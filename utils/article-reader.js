@@ -27,6 +27,7 @@ const CACHE_KEY=storageKey(cachePrefix+'_articles_cache_v1');
 const IMAGE_CACHE_KEY=storageKey(cachePrefix+'_image_file_cache_v1');
 const IMAGE_CACHE_DIR=wx.env.USER_DATA_PATH+'/'+cachePrefix+'-image-cache';
 return theme.page(feedback.page({
+  onPageScroll: theme.onHolidayScroll,
   data: {
     isTestMode: isTestMode(),
     isChangelog:changelog,canEdit:false,drafts:[],

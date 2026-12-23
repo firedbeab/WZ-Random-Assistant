@@ -6,7 +6,6 @@
       <button wx:if="{{back}}" class="app-nav-back" bindtap="goBack" hover-class="app-nav-pressed" style="height: {{barHeight}}px;" aria-label="返回上级页面">
         <image class="app-nav-chevron" src="{{themeIcons.back}}" mode="aspectFit" aria-hidden="true" />
       </button>
-      <text class="app-nav-title">{{title}}</text>
     </view>
   </view>
 </view>

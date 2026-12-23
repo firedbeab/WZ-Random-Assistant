@@ -646,10 +646,7 @@ Page(theme.page(feedback.notifications({
   },
 
   // 提交内容
-  onPageScroll(e) {
-    const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
-    if (overlay && typeof overlay.setScrollTop === 'function') overlay.setScrollTop(e && e.scrollTop);
-  },
+  onPageScroll: theme.onHolidayScroll,
 
   async submitRequest() {
     if (this._homeUnloaded) return;

@@ -18,6 +18,7 @@ const historySwipe = createTabSwipe({
 });
 
 Page(theme.page(feedback.notifications({
+  onPageScroll: theme.onHolidayScroll,
   data: {
     years: [],
     activeYearIndex: 0,

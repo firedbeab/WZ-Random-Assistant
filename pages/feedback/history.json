@@ -8,6 +8,7 @@
   "backgroundTextStyle": "@backgroundTextStyle",
   "usingComponents": {
     "app-navigation": "../../components/app-navigation/app-navigation",
-    "privacy-popup": "../../components/privacy-popup/privacy-popup"
+    "privacy-popup": "../../components/privacy-popup/privacy-popup",
+    "holiday-overlay": "../../components/holiday-overlay/holiday-overlay"
   }
 }
