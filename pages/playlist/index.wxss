@@ -30,7 +30,7 @@
 .export-action { flex: none; min-width: 118rpx; min-height: 84rpx; margin: -24rpx -8rpx -24rpx 0; padding: 0 8rpx; color: var(--accent); background: transparent; font-size: 26rpx; font-weight: 600; line-height: 84rpx; }
 .export-action::after { border: 0; }
 .export-action[disabled]:not([type]) { color: var(--accent); background: transparent; opacity: 1; }
-.schedule-card { margin: 0 var(--space-5); padding: 0 var(--space-5) var(--space-6); background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.schedule-card { position: relative; overflow: visible; margin: 0 var(--space-5); padding: 0 var(--space-5) var(--space-6); background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .day-section { padding-top: var(--space-6); }
 .day-header { display: flex; align-items: center; gap: 20rpx; margin-bottom: var(--space-3); }
 .day-title { font-size: 26rpx; font-weight: 600; color: var(--text-2); }
@@ -49,6 +49,7 @@
 .note { margin-top: 56rpx; padding-top: 40rpx; border-top: 1rpx solid var(--line); }
 .note-label { display: block; color: var(--text-2); font-size: 26rpx; font-weight: 600; }
 .note-content { display: block; margin-top: var(--space-3); color: var(--text-2); font-size: var(--font-sm); line-height: 1.85; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-all; }
+.holiday-playlist-sign { display: flex; align-items: center; justify-content: center; gap: 10rpx; margin-top: 36rpx; padding-top: 28rpx; border-top: 1rpx dashed var(--line); color: var(--text-3); font-size: 22rpx; line-height: 1.5; }
 .cache-hint { display: block; padding-top: 40rpx; font-size: var(--font-sm); line-height: 1.7; color: var(--text-3); }
 .state { margin: 0 var(--space-5); padding: 64rpx 0 80rpx; }
 .state-title { display: block; font-size: 36rpx; font-weight: 600; line-height: 1.5; }

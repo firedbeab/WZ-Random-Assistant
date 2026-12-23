@@ -646,6 +646,11 @@ Page(theme.page(feedback.notifications({
   },
 
   // 提交内容
+  onPageScroll(e) {
+    const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
+    if (overlay && typeof overlay.setScrollTop === 'function') overlay.setScrollTop(e && e.scrollTop);
+  },
+
   async submitRequest() {
     if (this._homeUnloaded) return;
     if (this.data.loading) return;
@@ -691,6 +696,10 @@ Page(theme.page(feedback.notifications({
         const countText = count ? `（本周第 ${count} 次提交）` : '';
 
         feedback.showToast(this, { title: '提交成功', icon: 'success' });
+        if (this.data.holidayTheme === 'christmas') {
+          const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
+          if (overlay && typeof overlay.burst === 'function') overlay.burst('confetti');
+        }
         // 缓存提交信息（含 week_key，防止跨周误显示）
         const weekKey = this.getWeekKey();
         wx.setStorageSync(lastSubmissionKey(), {

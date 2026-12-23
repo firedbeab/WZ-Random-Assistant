@@ -44,3 +44,37 @@ button[disabled]:not([type]) {
   -webkit-text-fill-color: var(--placeholder);
   opacity: 1;
 }
+
+/* 节日装扮：卡片顶部积雪装饰（避免被页面卡片图标选择器影响尺寸）。 */
+.holiday-snow-cap {
+  position: absolute;
+  top: -10rpx;
+  left: 14rpx;
+  right: 14rpx;
+  width: auto;
+  height: 24rpx;
+  pointer-events: none;
+  z-index: 3;
+}
+.holiday-snow-cap-b {
+  top: -8rpx;
+  height: 22rpx;
+}
+.holiday-snow-cap-entry {
+  top: -8rpx;
+  left: 12rpx;
+  right: 12rpx;
+  height: 20rpx;
+}
+.holiday-snow-cap-square {
+  top: -8rpx;
+  left: 10rpx;
+  right: 10rpx;
+  height: 18rpx;
+}
+.holiday-mini-tree {
+  display: block;
+  width: 30rpx;
+  height: 30rpx;
+  flex: none;
+}

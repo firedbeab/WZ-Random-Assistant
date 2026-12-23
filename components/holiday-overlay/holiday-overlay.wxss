@@ -1,0 +1,117 @@
+.holiday-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 900;
+  overflow: hidden;
+}
+
+.snow-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -120rpx;
+  bottom: -560rpx;
+  transition: transform 420ms cubic-bezier(.22, 1, .36, 1);
+  will-change: transform;
+}
+
+.snow-pellet {
+  position: absolute;
+  top: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, .98) 0%, rgba(220, 236, 248, .92) 58%, rgba(168, 200, 228, .48) 100%);
+  box-shadow: 0 0 6rpx rgba(94, 134, 168, .38);
+  animation-name: holidaySnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.holiday-overlay.is-dark .snow-pellet {
+  background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, .98) 0%, rgba(226, 242, 255, .88) 56%, rgba(190, 220, 245, .34) 100%);
+  box-shadow: 0 0 10rpx rgba(186, 224, 255, .45);
+}
+
+.snow-pellet-far {
+  filter: blur(0.4px);
+}
+
+@keyframes holidaySnowFall {
+  0% {
+    transform: translate3d(0, -40rpx, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  52% {
+    transform: translate3d(var(--drift), 52vh, 0);
+    opacity: 0.92;
+  }
+  88% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(calc(var(--drift) * -0.5), 112vh, 0);
+    opacity: 0;
+  }
+}
+
+.burst-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.burst-item {
+  position: absolute;
+  animation: holidayBurst 1180ms cubic-bezier(.16, .84, .34, 1) both;
+  will-change: transform, opacity;
+}
+
+.burst-ribbon {
+  width: 10rpx;
+  height: 22rpx;
+  border-radius: 4rpx;
+}
+
+.burst-spark {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+}
+
+.burst-pellet {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, .98) 0%, rgba(220, 236, 248, .92) 60%, rgba(168, 200, 228, .48) 100%);
+  box-shadow: 0 0 8rpx rgba(94, 134, 168, .35);
+}
+
+@keyframes holidayBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--entry-x), var(--entry-y), 0) scale(.5) rotate(0deg);
+  }
+  16% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), var(--rise), 0) scale(1.05) rotate(var(--spin));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-pellet,
+  .burst-item {
+    animation: none;
+    opacity: 0;
+  }
+  .snow-layer {
+    transition: none;
+  }
+}

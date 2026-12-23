@@ -8,12 +8,14 @@
 
   <view class="info-content">
     <view class="info-surface intro-card">
+      <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideA}}" class="holiday-snow-cap" src="{{holidayAssets.snowWideA}}" mode="scaleToFill" aria-hidden="true" />
       <text class="intro-title">WZ随机助手</text>
       <text class="intro-content">用于校园广播站每周点歌、随机抽取与排期发布。提交通道通常在每周五 20:00 至周日 20:00 开放。</text>
       <text class="version-label">版本 v{{appVersion}}</text>
     </view>
 
     <view class="info-surface entry-list profile-entries">
+      <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideB}}" class="holiday-snow-cap holiday-snow-cap-b" src="{{holidayAssets.snowWideB}}" mode="scaleToFill" aria-hidden="true" />
       <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goFeedback"><view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.feedback}}" mode="aspectFit" /></view><view class="entry-text"><view class="profile-title-row"><text class="entry-label profile-entry-title">反馈中心</text><text wx:if="{{noticeLabel}}" class="new-poll-pill">{{noticeLabel}}</text></view><text class="entry-caption profile-entry-caption">使用反馈与功能投票</text></view><image class="info-chevron entry-arrow profile-entry-arrow" src="{{themeIcons.chevron}}" mode="aspectFit" aria-hidden="true" /></button>
       <button class="info-button info-entry profile-entry" hover-class="info-pressed" bindtap="goHelp">
         <view class="info-entry-icon profile-entry-icon"><image src="{{themeIcons.help}}" mode="aspectFit" /></view><view class="entry-text">
@@ -35,9 +37,13 @@
 
   <view class="info-footer">
     <button class="info-button privacy-link" hover-class="info-pressed" bindtap="openPrivacy">隐私保护指引</button>
-    <text class="attribution">WZ随机助手 | @发牌的小度</text>
+    <view class="attribution-row">
+      <text class="attribution">WZ随机助手 | @发牌的小度</text>
+      <button wx:if="{{holidayTheme === 'christmas' && holidayAssets.tree}}" class="holiday-about-btn" bindtap="tapHolidayTree" hover-class="holiday-btn-pressed" aria-label="圣诞彩蛋"><image class="holiday-mini-tree" src="{{holidayAssets.tree}}" mode="aspectFit" aria-hidden="true" /></button>
+    </view>
   </view>
 </view>
 
+<holiday-overlay id="holidayOverlay" />
 <privacy-popup id="privacyPopup"></privacy-popup>
 <include src="../../templates/feedback.wxml" />

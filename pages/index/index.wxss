@@ -13,7 +13,9 @@
 .dice { display: inline-block; font-size: var(--font-lg); padding: var(--space-2); margin: calc(var(--space-2) * -1); line-height: 1; flex: none; }
 .dice:active { transform: rotate(-12deg) scale(.92); }
 .leek-icon { display: block; width: var(--font-lg); height: var(--font-lg); }
+.holiday-tree-icon { display: block; width: 38rpx; height: 38rpx; }
 .brand-name { margin-left: var(--space-2); font-size: var(--font-md); font-weight: 500; }
+.holiday-brand-chip { flex: none; margin-left: 12rpx; padding: 4rpx 12rpx; border-radius: var(--radius-pill); background: var(--accent-weak); color: var(--accent); font-size: 20rpx; font-weight: 600; line-height: 1.3; }
 .admin-link { flex: none; position: relative; padding-right: 16rpx; overflow: visible; }
 .admin-link-dot { position: absolute; top: 8rpx; right: 0; width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--danger); pointer-events: none; }
 .status-row { display: flex; align-items: center; flex-wrap: wrap; margin-top: var(--space-5); color: var(--text-2); font-size: var(--font-sm); line-height: 1.6; }
@@ -25,7 +27,7 @@
 .submission-count { display: block; margin-top: var(--space-2); color: var(--text-3); font-size: var(--font-sm); line-height: 1.7; }
 .loading-title { margin-top: var(--space-5); font-size: var(--font-xl); }
 .home-main { padding: 0 var(--space-5); }
-.request-card, .submitted-card, .playlist-preview, .waiting-card { padding: var(--space-5); background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.request-card, .submitted-card, .playlist-preview, .waiting-card { position: relative; overflow: visible; padding: var(--space-5); background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .section-title { font-size: var(--font-lg); font-weight: 600; line-height: 1.5; }
 .help-link { color: var(--accent); padding: 0; }
@@ -57,7 +59,7 @@
 .song-day { color: var(--text-3); font-size: var(--font-xs); flex: none; }
 .empty-description, .schedule-note { display: block; margin-top: var(--space-4); color: var(--text-2); font-size: var(--font-sm); line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
 .retry-link { color: var(--accent); margin-top: var(--space-2); }
-.playlist-entry { box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); margin-top: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; line-height: 1.5; }
+.playlist-entry { position: relative; overflow: visible; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); margin-top: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; line-height: 1.5; }
 .entry-pressed { background: var(--surface-2); }
 .entry-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 64rpx; height: 64rpx; border-radius: var(--radius-md); background: var(--accent-weak); }
 .entry-icon-image { display: block; width: 36rpx; height: 36rpx; }
@@ -70,6 +72,7 @@
 .home-entry-row .my-entry { position: relative; width: 112rpx; padding: 8rpx 12rpx; flex-direction: column; justify-content: center; gap: 4rpx; text-align: center; }.home-entry-row .my-entry .entry-icon { width: 56rpx; height: 56rpx; background: var(--accent-weak); }.home-entry-row .my-entry .entry-icon-image { width: 36rpx; height: 36rpx; }.home-entry-row .my-entry .entry-title { font-size: 26rpx; line-height: 1.2; }
 .home-entry-row .my-entry .entry-dot { position: absolute; top: 14rpx; right: 18rpx; width: 14rpx; height: 14rpx; border-radius: 50%; background: var(--danger); border: 2rpx solid var(--surface); pointer-events: none; }
 .opening-note { margin-top: var(--space-4); color: var(--text-3); font-size: var(--font-xs); text-align: center; line-height: 1.6; }
+.holiday-home-whisper { margin-top: 24rpx; color: var(--text-3); font-size: 22rpx; text-align: center; line-height: 1.6; }
 .result-msg { margin-top: var(--space-4); color: var(--accent); font-size: var(--font-sm); text-align: center; line-height: 1.5; }
 .home-footer { margin-top: auto; display: flex; align-items: center; justify-content: center; padding: var(--space-5); padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); }
 .footer-links { display: flex; align-items: center; gap: var(--space-3); }

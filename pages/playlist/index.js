@@ -264,6 +264,15 @@ Page(theme.page(feedback.notifications({
     return this.loadWeekPlaylist(this.data.activeTab, true);
   },
   onLikeNotice(e) { feedback.showToast(this,{title:e.detail.message,duration:4000}); },
+  onPageScroll(e) {
+    const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
+    if (overlay && typeof overlay.setScrollTop === 'function') overlay.setScrollTop(e && e.scrollTop);
+  },
+  onSongLiked() {
+    if (this.data.holidayTheme !== 'christmas') return;
+    const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
+    if (overlay && typeof overlay.burst === 'function') overlay.burst('festive');
+  },
 
   async fetchPublishedSchedule(weekKey) {
     const res = await cloudCall({ name: 'getUserInfo', data: { action: 'getPublishedSchedule', weekKey } });

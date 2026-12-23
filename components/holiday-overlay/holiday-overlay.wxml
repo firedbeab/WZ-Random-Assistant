@@ -1,0 +1,14 @@
+<view wx:if="{{holidayTheme === 'christmas'}}" class="holiday-overlay {{appearanceMode === 'dark' ? 'is-dark' : ''}}" aria-hidden="true">
+  <view class="snow-layer snow-layer-far" style="{{farStyle}}">
+    <view wx:for="{{farPellets}}" wx:key="id" class="snow-pellet snow-pellet-far" style="{{item.style}}" />
+  </view>
+  <view class="snow-layer snow-layer-mid" style="{{midStyle}}">
+    <view wx:for="{{midPellets}}" wx:key="id" class="snow-pellet snow-pellet-mid" style="{{item.style}}" />
+  </view>
+  <view class="snow-layer snow-layer-near" style="{{nearStyle}}">
+    <view wx:for="{{nearPellets}}" wx:key="id" class="snow-pellet snow-pellet-near" style="{{item.style}}" />
+  </view>
+  <view wx:if="{{bursts.length}}" class="burst-layer">
+    <view wx:for="{{bursts}}" wx:key="id" class="burst-item burst-{{item.kind}}" style="{{item.style}}" />
+  </view>
+</view>

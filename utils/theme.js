@@ -2,6 +2,7 @@
 const colors = require('./color-palette');
 const { navigationLayout } = require('./navigation-layout');
 const keyboardAvoid = require('./keyboard-avoid');
+const holiday = require('./holiday');
 const NEUTRALS = {
   light: {
     bg: '#f4f2ef', surface: '#ffffff', 'surface-2': '#edebe7', 'surface-3': '#e2e5df',
@@ -60,7 +61,7 @@ const STATES = {
   }
 };
 const STORAGE_KEY = 'appearance_preferences_v1';
-let preference = { mode: 'system', palette: 'green' };
+let preference = { mode: 'system', palette: 'green', holiday: 'auto' };
 let systemMode = 'light', started = false;
 const listeners = new Set();
 let preferenceTimer;
@@ -126,7 +127,11 @@ function getState(options = {}) {
   const resolved = preference.mode === 'system' ? systemMode : preference.mode;
   const tokens = getTokens(resolved, preference.palette, preference.customColor);
   const icons = (options.deferIcons && _cachedIcons) ? _cachedIcons : (_cachedIcons = iconSources(tokens));
-  return { ...preference, resolved, tokens, style: cssVariables(tokens), icons };
+  const holidayMode = holiday.validHolidayPreference(preference.holiday) ? preference.holiday : 'auto';
+  const holidayTheme = holiday.resolveHoliday(holidayMode);
+  const holidayConfig = holiday.getHolidayConfig(holidayTheme);
+  const holidayAssets = holiday.getHolidayAssets(resolved, holidayTheme);
+  return { ...preference, holiday: holidayMode, holidayTheme, holidayConfig, holidayAssets, resolved, tokens, style: cssVariables(tokens), icons };
 }
 function notify(options = {}) { const state = getState(options); listeners.forEach(listener => listener(state)); }
 function readSystemMode() {
@@ -152,6 +157,7 @@ function start() {
       preference.customColor = colors.normalize(saved.customColor);
       if (saved.palette === 'custom') preference.palette = 'custom';
     }
+    if (saved && holiday.validHolidayPreference(saved.holiday)) preference.holiday = saved.holiday;
   } catch (_) {}
   readSystemMode();
   try {
@@ -179,11 +185,15 @@ function flushPreference() {
   if (hadPending) notify();
 }
 function setPreference(next, options = {}) {
-  if (!next || !validMode(next.mode)) return false;
+  if (!next) return false;
+  const mode = next.mode === undefined ? preference.mode : next.mode;
+  if (!validMode(mode)) return false;
   const palette = next.palette || preference.palette, customColor = next.customColor === undefined ? preference.customColor : colors.normalize(next.customColor);
   if (!(Object.prototype.hasOwnProperty.call(colors.PRESETS, palette) || palette === 'custom' && customColor)) return false;
   if (next.customColor !== undefined && !customColor) return false;
-  preference = { mode: next.mode, palette, ...(customColor ? { customColor } : {}) };
+  if (next.holiday !== undefined && !holiday.validHolidayPreference(next.holiday)) return false;
+  const nextHoliday = next.holiday === undefined ? preference.holiday : next.holiday;
+  preference = { mode, palette, holiday: nextHoliday, ...(customColor ? { customColor } : {}) };
   readSystemMode();
   if (options.deferSave) { clearTimeout(preferenceTimer); preferenceTimer = setTimeout(flushPreference, 120); }
   else flushPreference();
@@ -192,7 +202,8 @@ function setPreference(next, options = {}) {
 }
 function viewData(state = getState()) {
   return { appearanceMode: state.resolved, appearanceStyle: state.style, themeIcons: state.icons, themeColors: state.tokens,
-    easterEntryLeek: state.palette === 'custom' && state.customColor === '#39c5bb' };
+    easterEntryLeek: state.palette === 'custom' && state.customColor === '#39c5bb',
+    holidayMode: state.holiday, holidayTheme: state.holidayTheme, holidayConfig: state.holidayConfig, holidayAssets: state.holidayAssets };
 }
 function syncNative(state) {
   const platform = api();
@@ -346,4 +357,4 @@ function component(definition) {
     }
   } };
 }
-module.exports = { getTokens, cssVariables, getState, getNativeColors, start, refreshSystem, subscribe, setPreference, flushPreference, page, component, STORAGE_KEY };
+module.exports = { getTokens, cssVariables, getState, getNativeColors, start, refreshSystem, subscribe, setPreference, flushPreference, page, component, STORAGE_KEY, getHolidayOptions: holiday.getHolidayOptions, getHolidayCaption: holiday.getHolidayCaption };

@@ -19,9 +19,11 @@ Component(theme.component({
    try{
     if(this.data.failed||!this.data.ready){await likes.load(this.properties.scheduleId,true);return;}
     if(!this.data.interactive||!this._item)return;
+    const willLike=!this.data.liked;
     clearTimeout(this._popTimer);
     this.setData({popping:true});
     this._popTimer=setTimeout(()=>{if(this._mounted)this.setData({popping:false});},280);
+    if(willLike)this.triggerEvent('liked');
     await likes.setLike(this.properties.scheduleId,this._item.id);
    }catch(e){if(this._mounted)this.triggerEvent('notify',{message:e.message});}
   },

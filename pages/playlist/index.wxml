@@ -54,6 +54,7 @@
     <text class="state-description">可以先切换期次，查看往期歌单。</text>
   </view>
   <view class="schedule-card" wx:else>
+      <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideA}}" class="holiday-snow-cap" src="{{holidayAssets.snowWideA}}" mode="scaleToFill" aria-hidden="true" />
       <text class="cache-hint" wx:if="{{showingCached}}">当前显示上次保存的内容，请联网后刷新核对。</text>
       <view class="day-section" wx:for="{{playlistDays}}" wx:key="key" wx:for-item="day">
         <view class="day-header">
@@ -71,7 +72,7 @@
               <text class="special-content">{{song.note}}</text>
             </view>
           </view>
-      <song-like schedule-id="{{schedule._id}}" row="{{song.likeRow}}" title="{{song.title}}" singer="{{song.singer}}" refresh-token="{{likesEpoch}}" bind:notify="onLikeNotice" />
+      <song-like schedule-id="{{schedule._id}}" row="{{song.likeRow}}" title="{{song.title}}" singer="{{song.singer}}" refresh-token="{{likesEpoch}}" bind:notify="onLikeNotice" bind:liked="onSongLiked" />
         </view>
         <text class="no-song" wx:if="{{day.songs.length === 0}}">当天暂无安排</text>
       </view>
@@ -79,12 +80,17 @@
         <text class="note-label">广播站说明</text>
         <text class="note-content">{{playlistNote}}</text>
       </view>
+      <view class="holiday-playlist-sign" wx:if="{{holidayTheme === 'christmas' && holidayConfig}}">
+        <image wx:if="{{holidayAssets.tree}}" class="holiday-mini-tree" src="{{holidayAssets.tree}}" mode="aspectFit" aria-hidden="true" />
+        <text>{{holidayConfig.playlistSign}}</text>
+      </view>
   </view>
   </view>
   </view>
   </view>
 </view>
 
+<holiday-overlay id="holidayOverlay" />
 <playlist-export id="playlistExport" bind:visibility="onExportVisibility" bind:stale="onExportStale" />
 <!-- 隐私协议弹窗 -->
 <privacy-popup id="privacyPopup"></privacy-popup>

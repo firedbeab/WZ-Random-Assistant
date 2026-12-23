@@ -23,7 +23,10 @@ Page(theme.page(feedback.page({
     modes: [{ id: 'system', label: '跟随系统' }, { id: 'light', label: '浅色' }, { id: 'dark', label: '深色' }],
     palettes: [{ id: 'green', label: '松绿', color: colors.PRESETS.green }, { id: 'blue', label: '晴蓝', color: colors.PRESETS.blue },
       { id: 'amber', label: '暖橙', color: colors.PRESETS.amber }, { id: 'plum', label: '烟紫', color: colors.PRESETS.plum },
-      { id: 'wzred', label: 'WZ红', color: colors.PRESETS.wzred }]
+      { id: 'wzred', label: 'WZ红', color: colors.PRESETS.wzred }],
+    holidayOptions: [{ id: 'auto', label: '跟随节日' }, { id: 'off', label: '关闭' }],
+    selectedHoliday: 'auto',
+    holidayCaption: '将在节日当天自动开启对应装扮，平日保持常规样式'
   },
   ...community.sheetMethods,
   goLikes() { wx.navigateTo({url:'/pages/likes/index'}); },
@@ -37,11 +40,26 @@ Page(theme.page(feedback.page({
       if (presentation.context(cached.channel).weekKey === cached.periodKey) this.setData({ week: cached.week, submission: cached.submission, loading: false });
     }
   },
+  holidayView(state) {
+    const selectedHoliday = (state && state.holiday) || 'auto';
+    const resolvedHoliday = (state && state.holidayTheme) || '';
+    const holidayOptions = typeof theme.getHolidayOptions === 'function'
+      ? theme.getHolidayOptions()
+      : [{ id: 'auto', label: '跟随节日' }, { id: 'off', label: '关闭' }];
+    const holidayCaption = typeof theme.getHolidayCaption === 'function'
+      ? theme.getHolidayCaption(selectedHoliday, resolvedHoliday)
+      : '将在节日当天自动开启对应装扮，平日保持常规样式';
+    return { holidayOptions, selectedHoliday, holidayCaption };
+  },
+  onPageScroll(e) {
+    const overlay = typeof this.selectComponent === 'function' ? this.selectComponent('#holidayOverlay') : null;
+    if (overlay && typeof overlay.setScrollTop === 'function') overlay.setScrollTop(e && e.scrollTop);
+  },
   onShow() {
     const state = theme.getState();
     const unseen = typeof pollBadge.hasUnseenPoll === 'function' ? pollBadge.hasUnseenPoll() : false;
     const noticeLabel = typeof pollBadge.getUserNoticeLabel === 'function' ? pollBadge.getUserNoticeLabel() : (unseen ? '新投票' : '');
-    this.setData({ selectedMode: state.mode, selectedPalette: state.palette, hasUnseenPoll: unseen, noticeLabel });
+    this.setData({ selectedMode: state.mode, selectedPalette: state.palette, ...this.holidayView(state), hasUnseenPoll: unseen, noticeLabel });
     this.load();
   },
   onHide() { theme.flushPreference(); this.setData({ focusedField: '' }); },
@@ -104,7 +122,14 @@ Page(theme.page(feedback.page({
     catch (e) { if (this._alive) this.setData({ aliasError: e.message }); }
     finally { if (this._alive) this.setData({ busy: false }); }
   },
-  openAppearance() { const state = theme.getState(); this.openSheet('appearance', { selectedMode: state.mode, selectedPalette: state.palette, customColor: state.customColor || '#28764f', colorEditing: false }); },
+  openAppearance() { const state = theme.getState(); this.openSheet('appearance', { selectedMode: state.mode, selectedPalette: state.palette, customColor: state.customColor || '#28764f', colorEditing: false, ...this.holidayView(state) }); },
+  selectHoliday(e) {
+    const holiday = e.currentTarget.dataset.id;
+    const state = theme.getState();
+    if (theme.setPreference({ mode: state.mode, holiday })) {
+      this.setData(this.holidayView(theme.getState()));
+    }
+  },
   selectMode(e) { const mode = e.currentTarget.dataset.id; if (theme.setPreference({ mode })) this.setData({ selectedMode: mode }); },
   selectPalette(e) {
     const palette = e.currentTarget.dataset.id;

@@ -4,8 +4,9 @@
   <view class="home-head">
     <view class="brand-row">
       <view class="brand">
-        <view class="dice" style="{{diceShakeStyle}}" bindtap="onSecretDiceTap" aria-label="{{easterEntryLeek ? '大葱彩蛋' : '骰子彩蛋'}}"><image wx:if="{{easterEntryLeek}}" class="leek-icon" src="/assets/icons/leek.svg" mode="aspectFit" aria-hidden="true" /><text wx:else>🎲</text></view>
+        <view class="dice" style="{{diceShakeStyle}}" bindtap="onSecretDiceTap" aria-label="{{easterEntryLeek ? '大葱彩蛋' : (holidayTheme === 'christmas' ? '圣诞树彩蛋' : '骰子彩蛋')}}"><image wx:if="{{easterEntryLeek}}" class="leek-icon" src="/assets/icons/leek.svg" mode="aspectFit" aria-hidden="true" /><image wx:elif="{{holidayTheme === 'christmas' && holidayAssets.tree}}" class="holiday-tree-icon" src="{{holidayAssets.tree}}" mode="aspectFit" aria-hidden="true" /><text wx:else>🎲</text></view>
         <text class="brand-name">WZ随机助手</text>
+        <text wx:if="{{holidayTheme === 'christmas' && holidayConfig}}" class="holiday-brand-chip">{{holidayConfig.chipLabel}}</text>
       </view>
 
       <button class="text-button admin-link" wx:if="{{userInfo.role === 'admin' || userInfo.role === 'superadmin'}}" bindtap="goAdmin" hover-class="text-pressed"><text>管理后台 ›</text><view wx:if="{{hasAdminNotice}}" class="admin-link-dot" aria-label="后台有待处理事项"></view></button>
@@ -16,7 +17,7 @@
         <text>{{canSubmit && !schedulePublished ? '点歌通道开放中' : '点歌通道已关闭'}}</text>
         <text class="status-deadline num" wx:if="{{canSubmit && !schedulePublished}}">{{hoursLeftText || '管理员临时开放'}}</text>
       </view>
-      <text class="hero-title">{{schedulePublished ? '本期歌单已发布' : (hasSubmitted ? '你的点歌，已收到' : (canSubmit ? '这周，想听什么？' : (channelForceClosed ? '点歌通道暂时关闭' : (beforeOpening ? '点歌即将开放' : '本周点歌已结束'))))}}</text>
+      <text class="hero-title">{{schedulePublished ? '本期歌单已发布' : (hasSubmitted ? '你的点歌，已收到' : (canSubmit ? (holidayTheme === 'christmas' && holidayConfig ? holidayConfig.homeTitle : '这周，想听什么？') : (channelForceClosed ? '点歌通道暂时关闭' : (beforeOpening ? '点歌即将开放' : '本周点歌已结束'))))}}</text>
       <text class="hero-description" wx:if="{{hasSubmitted && !schedulePublished}}">本周无需再次提交。</text>
       <text class="hero-description" wx:elif="{{canSubmit && !schedulePublished}}">每人每周一次，提交后不可修改。</text>
       <text class="hero-description" wx:elif="{{channelForceClosed}}">{{nextOpenText}}</text>
@@ -33,6 +34,7 @@
     <block wx:if="{{statusReady && !statusError}}">
       <!-- 四个字段及其长度、提交接口和隐藏彩蛋规则均保留。 -->
       <view class="request-card" wx:if="{{canSubmit && !hasSubmitted && !schedulePublished}}">
+        <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideA}}" class="holiday-snow-cap" src="{{holidayAssets.snowWideA}}" mode="scaleToFill" aria-hidden="true" />
         <view class="section-heading">
           <text class="section-title">填写点歌信息</text>
           <button class="share-link-trigger" bindtap="openShareDrawer" hover-class="share-trigger-pressed">识别分享链接</button>
@@ -46,7 +48,7 @@
         <view class="field-group">
           <text class="field-label">歌名</text>
           <view class="input-shell {{focusedField === 'title' ? 'is-focused' : ''}}">
-            <input class="form-input" placeholder-class="home-placeholder" placeholder="例如：稻香" value="{{title}}" data-field="title" id="keyboard-title" data-keyboard-target="#keyboard-title" bindinput="onInput" bindfocus="onFieldFocus" bindblur="onFieldBlur" maxlength="50" aria-label="歌名"  cursor-spacing="24" adjust-position="{{false}}" />
+            <input class="form-input" placeholder-class="home-placeholder" placeholder="{{holidayTheme === 'christmas' && holidayConfig ? holidayConfig.songPlaceholder : '例如：稻香'}}" value="{{title}}" data-field="title" id="keyboard-title" data-keyboard-target="#keyboard-title" bindinput="onInput" bindfocus="onFieldFocus" bindblur="onFieldBlur" maxlength="50" aria-label="歌名"  cursor-spacing="24" adjust-position="{{false}}" />
           </view>
         </view>
         <view class="field-group">
@@ -67,6 +69,7 @@
         </view>
       </view>
       <view class="submitted-card" wx:elif="{{hasSubmitted && !schedulePublished}}">
+        <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideB}}" class="holiday-snow-cap holiday-snow-cap-b" src="{{holidayAssets.snowWideB}}" mode="scaleToFill" aria-hidden="true" />
         <text class="card-eyebrow">你的点歌</text>
         <text class="submitted-song" user-select>{{submittedTitle}}</text>
         <text class="submitted-singer" wx:if="{{submittedSinger}}" user-select>{{submittedSinger}}</text>
@@ -78,6 +81,7 @@
       </view>
       <!-- 只展示服务端确认已发布的本期排期。 -->
       <view class="playlist-preview" wx:if="{{schedulePublished}}">
+        <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideA}}" class="holiday-snow-cap" src="{{holidayAssets.snowWideA}}" mode="scaleToFill" aria-hidden="true" />
         <view class="section-heading">
           <text class="section-title num">{{previewWeekText ? previewWeekText + '期' : '已发布排期'}}</text>
           <text class="playlist-count num">共 {{previewTotal}} 首</text>
@@ -94,6 +98,7 @@
         <button class="primary-button preview-button" bindtap="goPlaylist" hover-class="primary-pressed">{{previewTotal > 0 ? '查看完整歌单' : '查看本期详情'}} ›</button>
       </view>
       <view class="waiting-card" wx:elif="{{!canSubmit && !hasSubmitted}}">
+        <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowWideB}}" class="holiday-snow-cap holiday-snow-cap-b" src="{{holidayAssets.snowWideB}}" mode="scaleToFill" aria-hidden="true" />
         <text class="section-title">{{scheduleLoadFailed ? '本期歌单暂时未能加载' : '本期歌单尚未发布'}}</text>
         <text class="card-description">{{scheduleLoadFailed ? '请刷新重试，或进入歌单页查看。' : (beforeOpening ? '开放后可以在这里提交点歌，也可以先听听往期。' : '等待随机抽取与管理员审核，可以先看看往期歌单。')}}</text>
         <button wx:if="{{scheduleLoadFailed}}" class="text-button retry-link" bindtap="onPullDownRefresh">刷新重试 ›</button>
@@ -101,6 +106,7 @@
     </block>
     <view class="home-entry-row">
     <button class="playlist-entry" wx:if="{{!schedulePublished || !statusReady || statusError}}" bindtap="goPlaylist" hover-class="entry-pressed">
+      <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowEntry}}" class="holiday-snow-cap holiday-snow-cap-entry" src="{{holidayAssets.snowEntry}}" mode="scaleToFill" aria-hidden="true" />
       <view class="entry-icon"><image class="entry-icon-image" src="{{themeIcons.musicList}}" mode="aspectFit" aria-hidden="true" /></view>
       <view class="entry-content">
         <text class="entry-title">查看已发布歌单</text>
@@ -108,16 +114,18 @@
       <text class="entry-arrow">›</text>
     </button>
     <button class="playlist-entry" wx:else bindtap="goHistory" hover-class="entry-pressed">
+      <image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowEntry}}" class="holiday-snow-cap holiday-snow-cap-entry" src="{{holidayAssets.snowEntry}}" mode="scaleToFill" aria-hidden="true" />
       <view class="entry-icon"><image class="entry-icon-image" src="{{themeIcons.history}}" mode="aspectFit" aria-hidden="true" /></view>
       <view class="entry-content">
         <text class="entry-title">往期歌单</text>
       </view>
       <text class="entry-arrow">›</text>
     </button>
-    <button class="playlist-entry my-entry" bindtap="goMy" hover-class="entry-pressed"><view class="entry-icon"><image class="entry-icon-image" src="{{themeIcons.person}}" mode="aspectFit" aria-hidden="true" /></view><text class="entry-title">我的</text><view wx:if="{{hasUserNotice || hasUnseenPoll}}" class="entry-dot" aria-label="有新提醒"></view></button>
+    <button class="playlist-entry my-entry" bindtap="goMy" hover-class="entry-pressed"><image wx:if="{{holidayTheme === 'christmas' && holidayAssets.snowSquare}}" class="holiday-snow-cap holiday-snow-cap-square" src="{{holidayAssets.snowSquare}}" mode="scaleToFill" aria-hidden="true" /><view class="entry-icon"><image class="entry-icon-image" src="{{themeIcons.person}}" mode="aspectFit" aria-hidden="true" /></view><text class="entry-title">我的</text><view wx:if="{{hasUserNotice || hasUnseenPoll}}" class="entry-dot" aria-label="有新提醒"></view></button>
     </view>
     <view class="result-msg" wx:if="{{statusMsg}}">{{statusMsg}}</view>
     <view class="opening-note" wx:if="{{statusReady && !canSubmit && !hasSubmitted && !statusError}}">每周五 20:00 至周日 20:00 开放点歌</view>
+    <view class="holiday-home-whisper" wx:if="{{holidayTheme === 'christmas' && holidayConfig}}">{{holidayConfig.homeWhisper}}</view>
   </view>
   <view class="home-footer">
 
@@ -184,6 +192,7 @@
     </view>
   </view>
 </view>
+<holiday-overlay id="holidayOverlay" />
 <privacy-popup id="privacyPopup"></privacy-popup>
 <easter-dice id="easterDice" test-mode="{{isTestMode}}" superadmin="{{userInfo.role === 'superadmin'}}" bind:resetgate="onResetDiceGate"></easter-dice>
 <include src="../../templates/feedback.wxml" />

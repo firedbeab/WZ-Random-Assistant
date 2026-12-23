@@ -1,0 +1,1692 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WZ随机助手 · 节日主题彩蛋预览（普通用户端）</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f2ef;
+  --surface:#ffffff;
+  --surface-2:#edebe9;
+  --surface-3:#e3e3e3;
+  --line:#e0e1e3;
+  --line-strong:#c6c9cd;
+  --text-1:#1b1b1d;
+  --text-2:#5f6066;
+  --text-3:#62656b;
+  --accent:#28764f;
+  --accent-weak:#e6eee9;
+  --accent-pressed:#236745;
+  --on-accent:#ffffff;
+  --grad-start:#d9e5dd;
+  --grad-mid:#ebeae7;
+  --status-open:#217346;
+  --danger:#c23b3b;
+  --fest-xmas-red:#b83232;
+  --fest-xmas-red-soft:rgba(184,50,50,.10);
+  --fest-xmas-pine:#2d6a4f;
+  --fest-xmas-pine-soft:rgba(45,106,79,.10);
+  --fest-ny-gold:#b78328;
+  --fest-ny-gold-bright:#d8a346;
+  --fest-ny-gold-soft:rgba(183,131,40,.13);
+  --fest-tint-start:#d9e5dd;
+  --fest-tint-mid:#ebeae7;
+  --snow-fill:#f5faff;
+  --snow-edge:#c3d6e8;
+  --snow-shadow:drop-shadow(0 2px 3px rgba(96,132,168,.26));
+  --pellet-core:#ffffff;
+  --pellet-edge:#b9cee2;
+  --pellet-shadow:0 0 3px rgba(102,138,176,.55), 0 0 1px rgba(120,152,186,.65);
+  --shadow:0 2px 10px rgba(34,28,22,.05);
+  --shadow-float:0 16px 44px rgba(24,24,28,.16);
+  --mask:rgba(24,24,28,.28);
+  --focus-ring:0 0 0 1px rgba(40,118,79,.14), 0 0 10px 1px rgba(40,118,79,.22);
+  --phone-width:390px;
+}
+:root[data-mode=dark]{
+  color-scheme:dark;
+  --shadow:0 2px 10px rgba(0,0,0,.22);
+  --shadow-float:0 16px 48px rgba(0,0,0,.48);
+  --mask:rgba(0,0,0,.52);
+  --fest-xmas-red:#ef7c7c;
+  --fest-xmas-red-soft:rgba(239,124,124,.16);
+  --fest-xmas-pine:#84d0a6;
+  --fest-xmas-pine-soft:rgba(132,208,166,.14);
+  --fest-ny-gold:#f0cb7a;
+  --fest-ny-gold-bright:#f6db96;
+  --fest-ny-gold-soft:rgba(240,203,122,.16);
+  --snow-fill:#e1ebf5;
+  --snow-edge:#a8bed4;
+  --snow-shadow:drop-shadow(0 2px 4px rgba(0,0,0,.44));
+  --pellet-core:#f6faff;
+  --pellet-edge:#c7d8ea;
+  --pellet-shadow:0 0 4px rgba(215,232,250,.55);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text-1);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  transition:background-color .22s ease,color .22s ease;
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:transparent;padding:0;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+
+/* ===== Workbench layout ===== */
+.workbench{
+  display:grid;
+  grid-template-columns:324px minmax(0,440px);
+  gap:64px;
+  justify-content:center;
+  align-items:start;
+  min-height:100vh;
+  padding:28px 24px 48px;
+}
+.sidebar{
+  position:sticky;
+  top:24px;
+  display:flex;
+  flex-direction:column;
+  gap:18px;
+}
+.eyebrow{
+  font-size:12px;
+  font-weight:650;
+  letter-spacing:.08em;
+  color:var(--accent);
+}
+.sidebar h1{
+  font-size:26px;
+  line-height:1.3;
+  letter-spacing:-.4px;
+  margin-top:6px;
+}
+.sidebar-lead{
+  font-size:13px;
+  line-height:1.75;
+  color:var(--text-2);
+  margin-top:8px;
+}
+.panel-group{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.panel-label{
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.07em;
+  color:var(--text-3);
+}
+.seg-row{display:grid;gap:6px}
+.seg-row.cols-3{grid-template-columns:repeat(3,1fr)}
+.seg-row.cols-2{grid-template-columns:repeat(2,1fr)}
+.seg-btn{
+  min-height:38px;
+  padding:6px 8px;
+  border-radius:10px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--text-2);
+  font-size:12.5px;
+  font-weight:500;
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease;
+}
+.seg-btn:hover{border-color:var(--line-strong)}
+.seg-btn.active{
+  background:var(--accent-weak);
+  border-color:var(--accent);
+  color:var(--accent);
+  font-weight:600;
+}
+.route-nav{display:grid;gap:5px}
+.route-btn{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:40px;
+  padding:8px 12px;
+  border-radius:10px;
+  color:var(--text-2);
+  font-size:13px;
+  text-align:left;
+  transition:background-color .16s ease,color .16s ease;
+}
+.route-btn:hover{background:var(--surface-2)}
+.route-btn.active{
+  background:var(--accent-weak);
+  color:var(--accent);
+  font-weight:600;
+}
+.route-btn .route-sub{
+  font-size:11px;
+  color:var(--text-3);
+  font-weight:400;
+}
+.route-btn.active .route-sub{color:var(--accent)}
+.swatch-row{display:flex;gap:8px;align-items:center}
+.swatch-btn{
+  width:32px;height:32px;border-radius:999px;
+  border:2px solid transparent;padding:2px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.08);
+}
+.swatch-btn.active{border-color:var(--accent)}
+.swatch-btn i{display:block;width:100%;height:100%;border-radius:999px}
+.action-row{display:flex;gap:8px;flex-wrap:wrap}
+.ctrl-btn{
+  flex:1;min-width:120px;min-height:38px;
+  padding:6px 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--surface);
+  color:var(--text-1);font-size:12.5px;font-weight:500;
+}
+.ctrl-btn:hover{border-color:var(--line-strong)}
+.ctrl-btn.accent-outline{
+  border-color:var(--accent);color:var(--accent);
+  background:var(--accent-weak);font-weight:600;
+}
+.notes-box{
+  border-top:1px solid var(--line);
+  padding-top:14px;
+  font-size:12px;
+  line-height:1.75;
+  color:var(--text-2);
+}
+.notes-box strong{color:var(--text-1);font-weight:600}
+.notes-list{
+  margin:8px 0 0;
+  padding-left:16px;
+  display:grid;
+  gap:4px;
+}
+
+/* ===== Phone stage ===== */
+.stage{display:flex;justify-content:center;min-width:0}
+.device{
+  width:var(--phone-width);
+  max-width:100%;
+  height:844px;
+  max-height:calc(100dvh - 56px);
+  min-height:620px;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  isolation:isolate;
+  border:1px solid var(--line);
+  border-radius:36px;
+  box-shadow:0 24px 72px rgba(28,32,30,.14);
+  background:linear-gradient(180deg, var(--effective-grad-start) 0px, var(--effective-grad-mid) 180px, var(--bg) 420px);
+  --effective-grad-start:var(--grad-start);
+  --effective-grad-mid:var(--grad-mid);
+  transition:border-color .22s ease;
+}
+.device.holiday-tint[data-holiday=christmas],
+.device.holiday-tint[data-holiday=newyear]{
+  --effective-grad-start:var(--fest-tint-start);
+  --effective-grad-mid:var(--fest-tint-mid);
+}
+
+/* ===== Full-viewport 3-layer foreground scroll-parallax snow & sparkles ===== */
+.ambient-layer{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  overflow:hidden;
+  z-index:50;
+}
+.parallax-layer{
+  position:absolute;
+  left:-16px;
+  right:-16px;
+  top:-80px;
+  bottom:-520px;
+  pointer-events:none;
+  will-change:transform;
+}
+.flake{
+  position:absolute;
+  top:-24px;
+  pointer-events:none;
+  opacity:0;
+  will-change:transform,opacity;
+  animation:snow-fall linear infinite;
+}
+.snow-pellet{
+  display:block;
+  border-radius:999px;
+  background:radial-gradient(circle at 35% 32%, var(--pellet-core) 0%, var(--pellet-core) 52%, var(--pellet-edge) 100%);
+  box-shadow:var(--pellet-shadow);
+}
+.snow-pellet.soft{
+  filter:blur(.45px);
+}
+@keyframes snow-fall{
+  0%{transform:translate3d(0,-10px,0);opacity:0}
+  8%{opacity:var(--op,.55)}
+  88%{opacity:var(--op,.48)}
+  100%{transform:translate3d(var(--drift,18px),1120px,0);opacity:0}
+}
+.sparkle{
+  position:absolute;
+  color:var(--fest-ny-gold-bright);
+  opacity:0;
+  will-change:transform,opacity;
+  animation:twinkle ease-in-out infinite;
+}
+@keyframes twinkle{
+  0%,100%{opacity:0;transform:scale(.62) rotate(0deg)}
+  45%,55%{opacity:var(--op,.65);transform:scale(1) rotate(14deg)}
+}
+.device[data-motion=static] .flake,
+.device[data-motion=static] .sparkle{
+  animation:none!important;
+  opacity:0!important;
+}
+
+/* ===== Card Snow Accumulation Caps (Christmas only) ===== */
+.snow-cap{
+  position:absolute;
+  top:-5px;
+  left:4px;
+  right:4px;
+  height:18px;
+  pointer-events:none;
+  z-index:3;
+  filter:var(--snow-shadow);
+  display:none;
+}
+.snow-cap svg{
+  width:100%;
+  height:100%;
+  display:block;
+  stroke:none;
+}
+.snow-cap.entry-wide{
+  top:-4px;
+  left:6px;
+  right:6px;
+  height:13px;
+}
+.snow-cap.entry-square{
+  top:-4px;
+  left:6px;
+  right:6px;
+  height:12px;
+}
+.device[data-holiday=christmas] .snow-cap{display:block}
+.snow-cap .snow-body{fill:url(#snowGradLight);stroke:none}
+:root[data-mode=dark] .snow-cap .snow-body{fill:url(#snowGradDark)}
+.snow-cap .snow-rim{stroke:var(--snow-edge);fill:none;stroke-width:1.1;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.snow-cap .snow-hi{stroke:#ffffff;fill:none;stroke-width:1.1;stroke-linecap:round;opacity:.9;vector-effect:non-scaling-stroke}
+:root[data-mode=dark] .snow-cap .snow-hi{opacity:.5}
+
+/* ===== Phone Chrome ===== */
+.status-bar{
+  position:relative;
+  z-index:4;
+  height:38px;
+  flex:none;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:8px 24px 0;
+  font-size:12px;
+  font-weight:600;
+}
+.status-icons{display:flex;gap:5px;align-items:center}
+.status-icons svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nav-bar{
+  position:relative;
+  z-index:4;
+  height:44px;
+  flex:none;
+  display:grid;
+  grid-template-columns:56px 1fr 94px;
+  align-items:center;
+  padding:0 12px;
+}
+.nav-back{
+  width:38px;height:38px;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:10px;
+}
+.nav-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.capsule{
+  justify-self:end;
+  width:84px;height:30px;
+  border-radius:999px;
+  border:1px solid var(--line-strong);
+  background:rgba(255,255,255,.35);
+  display:flex;align-items:center;justify-content:space-evenly;
+  font-size:14px;letter-spacing:1px;
+}
+:root[data-mode=dark] .capsule{background:rgba(0,0,0,.22)}
+.capsule i{display:inline-block;width:11px;height:11px;border:1.8px solid currentColor;border-radius:50%}
+.capsule .cap-sep{width:1px;height:15px;background:var(--line-strong)}
+
+.phone-scroll{
+  position:relative;
+  z-index:3;
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--line-strong) transparent;
+}
+.screen{
+  min-height:100%;
+  display:flex;
+  flex-direction:column;
+  padding:6px 18px 28px;
+  animation:fade-in .22s ease both;
+}
+@keyframes fade-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ===== Home Page ===== */
+.brand-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:16px;
+}
+.brand-left{display:flex;align-items:center;gap:8px}
+.dice-btn{
+  position:relative;
+  width:34px;height:34px;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:9px;flex:none;
+  transition:transform .12s ease;
+}
+.dice-btn:active{transform:scale(.92)}
+.dice-btn.shake-1{animation:dice-shake-1 .24s ease}
+.dice-btn.shake-2{animation:dice-shake-2 .26s ease}
+.dice-btn.shake-3{animation:dice-shake-3 .28s ease}
+.dice-btn.shake-4{animation:dice-shake-4 .3s ease}
+@keyframes dice-shake-1{0%,100%{transform:rotate(0)}33%{transform:rotate(-8deg)}66%{transform:rotate(8deg)}}
+@keyframes dice-shake-2{0%,100%{transform:rotate(0)}25%{transform:rotate(-13deg)}75%{transform:rotate(13deg)}}
+@keyframes dice-shake-3{0%,100%{transform:rotate(0)}20%{transform:rotate(-18deg) scale(1.06)}60%{transform:rotate(18deg) scale(1.06)}}
+@keyframes dice-shake-4{0%,100%{transform:rotate(0)}15%{transform:rotate(-24deg) scale(1.12)}50%{transform:rotate(24deg) scale(1.14)}80%{transform:rotate(-16deg) scale(1.08)}}
+.dice-star{
+  position:absolute;
+  top:-6px;right:-6px;
+  width:16px;height:16px;
+  pointer-events:none;
+  filter:drop-shadow(0 1px 2px rgba(183,131,40,.35));
+}
+.brand-name{font-size:15px;font-weight:650;color:var(--text-1)}
+.holiday-chip{
+  display:inline-flex;align-items:center;gap:4px;
+  height:20px;padding:0 7px;border-radius:999px;
+  font-size:10.5px;font-weight:600;letter-spacing:.02em;line-height:1;
+}
+.holiday-chip.xmas{background:var(--fest-xmas-pine-soft);color:var(--fest-xmas-pine)}
+.holiday-chip.ny{background:var(--fest-ny-gold-soft);color:var(--fest-ny-gold)}
+.dice-tap-hint{font-size:11px;color:var(--text-3);margin-left:auto;white-space:nowrap}
+
+.status-row{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text-2);margin-bottom:8px}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--line-strong);flex:none}
+.status-dot.open{background:var(--status-open)}
+.status-deadline{margin-left:auto;font-size:12px;color:var(--text-3)}
+.hero-title{font-size:29px;font-weight:700;line-height:1.26;letter-spacing:-.5px;color:var(--text-1)}
+.hero-desc{font-size:13.5px;color:var(--text-2);margin-top:8px}
+.sub-count{font-size:12px;color:var(--text-3);margin-top:4px}
+
+/* ===== Cards & Forms ===== */
+.card{
+  background:var(--surface);
+  border-radius:16px;
+  box-shadow:var(--shadow);
+  padding:20px 18px 18px;
+  margin-top:20px;
+  position:relative;
+  overflow:visible;
+}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.section-title{font-size:16.5px;font-weight:650;color:var(--text-1)}
+.share-btn{
+  height:28px;padding:0 10px;border-radius:999px;
+  background:var(--accent-weak);color:var(--accent);
+  font-size:11.5px;font-weight:600;
+}
+.field-group{margin-bottom:12px}
+.field-label{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--text-1);margin-bottom:5px}
+.field-opt{font-size:11px;font-weight:400;color:var(--text-3)}
+.input-shell{
+  border-radius:10px;background:var(--surface-2);
+  padding:0 12px;height:42px;display:flex;align-items:center;
+  transition:box-shadow .16s ease,background-color .16s ease;
+}
+.input-shell:focus-within{box-shadow:var(--focus-ring);background:var(--surface)}
+.input-shell input{width:100%;border:0;background:transparent;font-size:14px;color:var(--text-1);outline:none}
+.input-shell input::placeholder{color:var(--text-3);opacity:.8}
+
+.primary-btn{
+  position:relative;width:100%;height:46px;border-radius:999px;
+  background:var(--accent);color:var(--on-accent);
+  font-size:15px;font-weight:650;
+  display:flex;align-items:center;justify-content:center;
+  margin-top:16px;transition:background-color .15s ease,transform .1s ease;
+}
+.primary-btn:hover{background:var(--accent-pressed)}
+.primary-btn:active{transform:scale(.985)}
+.help-row{display:flex;justify-content:center;margin-top:10px}
+.text-link{font-size:12.5px;color:var(--accent);padding:4px 8px}
+
+/* Home preview rows */
+.preview-count{font-size:12px;color:var(--text-3)}
+.preview-row{display:flex;align-items:center;gap:12px;padding:10px 0}
+.preview-row.faded{opacity:.42}
+.preview-num{width:20px;font-size:13px;font-weight:600;color:var(--accent);text-align:center;flex:none}
+.preview-song{flex:1;min-width:0}
+.preview-title{display:block;font-size:15px;font-weight:600;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview-singer{display:block;font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview-day{font-size:12px;color:var(--text-3);flex:none}
+
+/* Home entry row */
+.entry-row{display:flex;gap:10px;margin-top:16px}
+.home-entry{
+  position:relative;overflow:visible;
+  background:var(--surface);border-radius:14px;box-shadow:var(--shadow);
+  height:58px;display:flex;align-items:center;padding:0 14px;gap:10px;
+  flex:1;min-width:0;text-align:left;
+}
+.home-entry.my-sq{flex:none;width:58px;padding:0;flex-direction:column;justify-content:center;gap:2px}
+.home-entry > svg{width:19px;height:19px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.home-entry .e-label{font-size:14px;font-weight:600;color:var(--text-1);flex:1}
+.home-entry.my-sq .e-label{font-size:11px;font-weight:500;color:var(--text-2);flex:none}
+.home-entry .e-arrow{color:var(--text-3);font-size:16px}
+.holiday-whisper{
+  margin-top:18px;text-align:center;font-size:11.5px;color:var(--text-3);
+  letter-spacing:.03em;display:flex;align-items:center;justify-content:center;gap:5px;
+}
+.holiday-whisper .dot-orn{display:inline-block;width:4px;height:4px;border-radius:50%}
+.holiday-whisper.xmas .dot-orn{background:var(--fest-xmas-pine)}
+.holiday-whisper.ny .dot-orn{background:var(--fest-ny-gold)}
+
+/* ===== Playlist Page ===== */
+.pl-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.page-title{font-size:28px;font-weight:700;letter-spacing:-.4px;color:var(--text-1)}
+.notify-btn{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:500;color:var(--accent);padding:6px 4px}
+.notify-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.week-tabs{position:relative;display:flex;gap:20px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.week-tab{padding:6px 0 10px;font-size:14.5px;color:var(--text-2);font-weight:500;position:relative}
+.week-tab.active{color:var(--accent);font-weight:650}
+.week-tab.active::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2.5px;border-radius:2px;background:var(--accent)}
+.period-meta{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+.period-range{font-size:16px;font-weight:650;color:var(--text-1)}
+.period-count{font-size:12px;color:var(--text-3)}
+.copy-tip{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-3);margin-bottom:14px}
+.export-link{font-size:12px;font-weight:600;color:var(--accent);padding:2px 0}
+.schedule-card{
+  position:relative;overflow:visible;
+  background:var(--surface);border-radius:16px;box-shadow:var(--shadow);
+  padding:18px 16px 14px;
+}
+.day-header{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+.day-section + .day-section{margin-top:16px}
+.day-title{font-size:13px;font-weight:700;color:var(--text-1)}
+.day-date{font-size:11.5px;color:var(--text-3)}
+.day-line{flex:1;height:1px;background:var(--line)}
+.song-item{display:flex;align-items:center;gap:10px;padding:9px 4px;border-radius:10px}
+.song-item + .song-item{margin-top:2px}
+.song-no{width:20px;font-size:12.5px;font-weight:650;color:var(--accent);text-align:center;flex:none}
+.song-info{flex:1;min-width:0}
+.song-name{display:block;font-size:15px;font-weight:600;color:var(--text-1)}
+.song-singer{display:block;font-size:12px;color:var(--text-2)}
+.song-note{display:flex;gap:5px;font-size:11px;color:var(--text-3);margin-top:2px}
+.like-btn{
+  position:relative;display:inline-flex;align-items:center;gap:4px;
+  min-width:44px;height:36px;justify-content:flex-end;padding:0 2px;
+  color:var(--text-3);font-size:12px;flex:none;
+}
+.like-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;transition:transform .16s ease,color .16s ease}
+.like-btn.liked{color:var(--danger)}
+.like-btn.liked svg{fill:currentColor;transform:scale(1.12)}
+.pl-note{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--text-2);line-height:1.65}
+.pl-note-label{display:block;font-size:11px;font-weight:600;color:var(--text-3);margin-bottom:3px}
+.pl-fest-sign{margin-top:8px;font-size:11.5px;display:inline-flex;align-items:center;gap:5px}
+.pl-fest-sign.xmas{color:var(--fest-xmas-pine);font-weight:500}
+.pl-fest-sign.ny{color:var(--fest-ny-gold);font-weight:500}
+
+/* ===== My Page ===== */
+.my-profile{display:flex;align-items:center;gap:14px;margin-top:14px;margin-bottom:20px}
+.my-avatar-wrap{position:relative;flex:none;overflow:visible}
+.my-avatar{
+  width:52px;height:52px;border-radius:16px;
+  background:var(--accent-weak);color:var(--accent);
+  font-size:18px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+}
+.avatar-tree{
+  position:absolute;
+  top:-9px;right:-9px;
+  width:22px;height:24px;
+  pointer-events:none;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.16));
+}
+.avatar-star{
+  position:absolute;
+  top:-8px;right:-8px;
+  width:21px;height:21px;
+  pointer-events:none;
+  filter:drop-shadow(0 1px 3px rgba(183,131,40,.38));
+}
+.my-name-row{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:650;color:var(--text-1)}
+.my-name-row svg{width:14px;height:14px;stroke:var(--text-3);fill:none;stroke-width:1.7}
+.my-sub{font-size:12px;color:var(--text-3);margin-top:2px}
+.my-week-card{
+  position:relative;overflow:visible;
+  background:var(--surface);border-radius:16px;box-shadow:var(--shadow);
+  padding:18px 18px 16px;margin-bottom:18px;
+}
+.my-week-top{display:flex;justify-content:space-between;font-size:12px;color:var(--text-3);margin-bottom:8px}
+.my-week-title{font-size:16px;font-weight:650;color:var(--text-1)}
+.my-week-link{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;font-weight:600;color:var(--accent);margin-top:8px}
+.entry-list{
+  position:relative;overflow:visible;
+  background:var(--surface);border-radius:16px;box-shadow:var(--shadow);
+  padding:4px 16px 0;
+}
+.list-entry{display:flex;align-items:center;gap:12px;width:100%;padding:14px 0;text-align:left}
+.list-entry + .list-entry{border-top:1px solid var(--line)}
+.list-icon{
+  width:34px;height:34px;border-radius:10px;
+  background:var(--accent-weak);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;flex:none;
+}
+.list-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.list-text{flex:1;min-width:0}
+.list-title-row{display:flex;align-items:center;gap:6px}
+.list-title{font-size:15.5px;font-weight:600;color:var(--text-1)}
+.list-caption{display:block;font-size:12px;color:var(--text-2);margin-top:2px}
+.list-arrow{width:16px;height:16px;stroke:var(--text-3);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.my-foot{margin-top:auto;padding-top:28px;text-align:center;font-size:11.5px;color:var(--text-3)}
+.my-foot .fest-greet-xmas{color:var(--fest-xmas-pine);font-weight:500}
+.my-foot .fest-greet-ny{color:var(--fest-ny-gold);font-weight:500}
+
+/* ===== About Page ===== */
+.about-desc{font-size:13px;color:var(--text-2);margin-top:6px;margin-bottom:22px}
+.intro-card{
+  position:relative;overflow:visible;
+  background:var(--surface);border-radius:16px;box-shadow:var(--shadow);
+  padding:20px 18px 18px;margin-bottom:18px;
+}
+.intro-title{font-size:17px;font-weight:700;color:var(--text-1);margin-bottom:6px}
+.intro-body{font-size:13.5px;line-height:1.7;color:var(--text-2)}
+.intro-ver{display:inline-block;margin-top:10px;font-size:12px;color:var(--text-3)}
+.about-footer{
+  margin-top:auto;padding-top:28px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  font-size:11.5px;color:var(--text-3);
+}
+.privacy-link{color:var(--text-2);padding:6px 10px;font-size:12px}
+.attr-row{display:inline-flex;align-items:center;gap:6px}
+.footer-egg-btn{
+  width:26px;height:26px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:transform .16s ease,background-color .16s ease;
+}
+.footer-egg-btn:hover{background:var(--surface-2)}
+.footer-egg-btn:active{transform:scale(.88)}
+
+/* ===== Burst Particles & Confetti Ribbons ===== */
+.burst-layer{position:absolute;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.burst-p{
+  position:absolute;
+  pointer-events:none;
+  transform:translate(-50%,-50%);
+  animation:burst-fly var(--dur,.78s) cubic-bezier(.16,.84,.34,1) forwards;
+}
+@keyframes burst-fly{
+  0%{opacity:1;transform:translate(-50%,-50%) scale(.75) rotate(0deg)}
+  65%{opacity:1}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.95) rotate(var(--rot,90deg))}
+}
+.ribbon-p{
+  position:absolute;
+  pointer-events:none;
+  width:var(--rw,11px);
+  height:var(--rh,4.5px);
+  border-radius:2px;
+  background:var(--rc,#d8a346);
+  transform:translate(-50%,-50%);
+  animation:ribbon-arc var(--dur,1.02s) cubic-bezier(.15,.72,.28,1) forwards;
+}
+@keyframes ribbon-arc{
+  0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--r0,0deg)) scale(.8)}
+  35%{opacity:1;transform:translate(calc(-50% + var(--dx) * .62), calc(-50% + var(--dy-peak,-56px))) rotate(calc(var(--r0,0deg) + 120deg)) scale(1.05)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy-end,22px))) rotate(var(--rot,340deg)) scale(.88)}
+}
+
+/* ===== Toast ===== */
+.toast-root{
+  position:absolute;top:46px;left:50%;transform:translateX(-50%);
+  z-index:80;pointer-events:none;width:max-content;max-width:calc(100% - 36px);
+}
+.toast{
+  background:var(--surface);color:var(--text-1);
+  border:1px solid var(--line-strong);box-shadow:var(--shadow-float);
+  border-radius:12px;padding:10px 15px;font-size:13px;font-weight:500;
+  line-height:1.5;text-align:center;animation:toast-in .22s ease both;
+}
+@keyframes toast-in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+
+/* ===== Holiday Easter Egg Modal ===== */
+.modal-mask{
+  position:absolute;inset:0;z-index:70;background:var(--mask);
+  display:flex;align-items:center;justify-content:center;padding:22px;
+  animation:fade-in .2s ease both;
+}
+.egg-card{
+  position:relative;width:100%;border-radius:20px;
+  background:var(--surface);box-shadow:var(--shadow-float);
+  padding:24px 20px 20px;text-align:center;overflow:hidden;
+}
+.egg-card-glow{position:absolute;top:0;left:0;right:0;height:110px;pointer-events:none}
+.egg-card.xmas .egg-card-glow{background:radial-gradient(ellipse at 50% -10%, var(--fest-xmas-pine-soft), transparent 72%)}
+.egg-card.ny .egg-card-glow{background:radial-gradient(ellipse at 50% -10%, var(--fest-ny-gold-soft), transparent 72%)}
+.egg-badge{
+  position:relative;display:inline-flex;align-items:center;gap:5px;
+  height:24px;padding:0 10px;border-radius:999px;
+  font-size:11.5px;font-weight:650;margin-bottom:14px;
+}
+.egg-card.xmas .egg-badge{background:var(--fest-xmas-pine-soft);color:var(--fest-xmas-pine)}
+.egg-card.ny .egg-badge{background:var(--fest-ny-gold-soft);color:var(--fest-ny-gold)}
+.egg-icon-box{
+  position:relative;width:72px;height:72px;margin:0 auto 14px;
+  border-radius:20px;display:flex;align-items:center;justify-content:center;
+}
+.egg-card.xmas .egg-icon-box{background:var(--fest-xmas-pine-soft)}
+.egg-card.ny .egg-icon-box{background:var(--fest-ny-gold-soft)}
+.egg-title{position:relative;font-size:20px;font-weight:700;color:var(--text-1);margin-bottom:8px}
+.egg-quote{position:relative;font-size:14.5px;line-height:1.75;color:var(--text-2);padding:0 6px}
+.egg-meta{position:relative;margin-top:14px;font-size:11.5px;color:var(--text-3)}
+.egg-actions{position:relative;display:flex;gap:10px;margin-top:20px}
+.egg-btn-sec{flex:1;height:42px;border-radius:999px;background:var(--surface-2);color:var(--text-1);font-size:13.5px;font-weight:600}
+.egg-btn-pri{flex:1.2;height:42px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:13.5px;font-weight:650}
+.egg-card.xmas .egg-btn-pri{background:var(--fest-xmas-pine);color:#fff}
+.egg-card.ny .egg-btn-pri{background:var(--fest-ny-gold);color:#fff}
+:root[data-mode=dark] .egg-card.xmas .egg-btn-pri,
+:root[data-mode=dark] .egg-card.ny .egg-btn-pri{color:#171819}
+
+.home-indicator{position:relative;z-index:4;height:20px;flex:none}
+.home-indicator::after{
+  content:"";position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
+  width:118px;height:4px;border-radius:4px;background:var(--text-1);opacity:.72;
+}
+
+@media(max-width:860px){
+  .workbench{grid-template-columns:1fr;gap:24px;justify-items:center;padding:18px 12px 36px}
+  .sidebar{position:static;width:min(100%,420px)}
+  .device{max-height:none;height:820px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+  <defs>
+    <linearGradient id="snowGradLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="68%" stop-color="#f2f7fc"/>
+      <stop offset="100%" stop-color="#e3eef8"/>
+    </linearGradient>
+    <linearGradient id="snowGradDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f4f8fd"/>
+      <stop offset="65%" stop-color="#dde8f4"/>
+      <stop offset="100%" stop-color="#c3d5e8"/>
+    </linearGradient>
+  </defs>
+</svg>
+<main class="workbench">
+  <aside class="sidebar">
+    <div>
+      <div class="eyebrow">M / 节日主题彩蛋 · 第二版预览</div>
+      <h1>圣诞树、卡片积雪，<br>与带延迟的飘雪。</h1>
+      <p class="sidebar-lead">已去掉右上角装饰纹饰避免与既有图标冲突。切换「每周歌单」上下滚动，感受三层雪花的延迟视差。</p>
+    </div>
+
+    <div class="panel-group">
+      <div class="panel-label">节日模式</div>
+      <div class="seg-row cols-3" id="holiday-controls">
+        <button class="seg-btn" data-holiday="none">平日对照</button>
+        <button class="seg-btn active" data-holiday="christmas">圣诞 12.24–25</button>
+        <button class="seg-btn" data-holiday="newyear">跨年 12.31–1.1</button>
+      </div>
+    </div>
+
+    <div class="panel-group">
+      <div class="panel-label">普通用户页面</div>
+      <nav class="route-nav" id="route-controls" aria-label="切换页面">
+        <button class="route-btn active" data-route="home-open"><span>首页 · 开放点歌</span><span class="route-sub">圣诞树 / 积雪 / 彩带</span></button>
+        <button class="route-btn" data-route="home-published"><span>首页 · 已发布歌单</span><span class="route-sub">预览卡片积雪</span></button>
+        <button class="route-btn" data-route="playlist"><span>每周歌单</span><span class="route-sub">滚动视差 / 点赞粒子</span></button>
+        <button class="route-btn" data-route="my"><span>我的</span><span class="route-sub">头像徽饰 / 卡片积雪</span></button>
+        <button class="route-btn" data-route="about"><span>关于</span><span class="route-sub">底部圣诞树彩蛋</span></button>
+      </nav>
+    </div>
+
+    <div class="panel-group">
+      <div class="panel-label">外观与色调策略</div>
+      <div class="seg-row cols-2" style="margin-bottom:4px">
+        <button class="seg-btn active" data-tint="keep">保留用户主题色</button>
+        <button class="seg-btn" data-tint="holiday">节日微染顶部</button>
+      </div>
+      <div class="seg-row cols-3" id="motion-controls" style="margin-bottom:4px">
+        <button class="seg-btn" data-motion="static">纯静态</button>
+        <button class="seg-btn active" data-motion="subtle">微动效</button>
+        <button class="seg-btn" data-motion="rich">浓郁飘落</button>
+      </div>
+      <div class="swatch-row" id="palette-controls" aria-label="用户主题色">
+        <button class="swatch-btn active" data-palette="green" title="经典绿"><i style="background:#28764f"></i></button>
+        <button class="swatch-btn" data-palette="blue" title="雾蓝"><i style="background:#4268af"></i></button>
+        <button class="swatch-btn" data-palette="amber" title="琥珀"><i style="background:#a56b28"></i></button>
+        <button class="swatch-btn" data-palette="plum" title="梅紫"><i style="background:#916098"></i></button>
+        <button class="swatch-btn" data-palette="wzred" title="绯红"><i style="background:#9f2925"></i></button>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="ctrl-btn" id="mode-toggle">切换深色</button>
+      <button class="ctrl-btn accent-outline" id="trigger-egg">触发 5 连点彩蛋</button>
+    </div>
+
+    <div class="notes-box">
+      <strong>本版更新点：</strong>
+      <ul class="notes-list">
+        <li><strong>圣诞树彩蛋图标</strong>：替换首页左上角入口（保留连点 5 次晃动与签语卡弹窗）、歌单落款、我的头像角标与关于页底彩蛋。</li>
+        <li><strong>卡片顶部积雪</strong>：已修复底部入口按钮被图标样式误伤的 bug，改为贴合圆角的柔和渐变积雪（浅色带冰蓝柔边、深色呈月光冷白）。</li>
+        <li><strong>前景置顶三层小雪粒视差</strong>：去掉完整几何雪花，改为大中小柔和雪粒置顶飘落（不遮挡点击与滚动），在「每周歌单」上下滚动可感受三层延迟惯性。</li>
+        <li><strong>去掉右上角花纹</strong>：不再与「我的/关于/历史/发布提醒」等既有元素冲突。</li>
+        <li><strong>保留点歌成功彩带</strong>：点「提交本周点歌」触发彩带与节日粒子喷射。</li>
+      </ul>
+    </div>
+  </aside>
+
+  <section class="stage" aria-label="手机界面预览">
+    <div class="device" id="device" data-holiday="christmas" data-motion="subtle">
+      <div class="ambient-layer" id="ambient-layer" aria-hidden="true"></div>
+
+      <div class="status-bar">
+        <span class="num">20:18</span>
+        <span class="status-icons" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M3 15v2M7 11v6M11 7v10M15 3v14"/></svg>
+          <svg viewBox="0 0 20 20"><path d="M3 7a11 11 0 0 1 14 0M6 10a6 6 0 0 1 8 0M9 13a2 2 0 0 1 2 0M10 16h.01"/></svg>
+          <svg viewBox="0 0 20 20"><rect x="2" y="5" width="14" height="10" rx="2"/><path d="M18 8v4M5 8h8v4H5z"/></svg>
+        </span>
+      </div>
+
+      <div class="nav-bar">
+        <button class="nav-back" id="nav-back" aria-label="返回" style="visibility:hidden">
+          <svg viewBox="0 0 20 20"><path d="m12 4-6 6 6 6"/></svg>
+        </button>
+        <span></span>
+        <span class="capsule" aria-hidden="true">•••<span class="cap-sep"></span><i></i></span>
+      </div>
+
+      <div class="phone-scroll" id="phone-scroll">
+        <div class="screen" id="screen"></div>
+      </div>
+
+      <div class="home-indicator" aria-hidden="true"></div>
+      <div class="burst-layer" id="burst-layer" aria-hidden="true"></div>
+      <div class="toast-root" id="toast-root" role="status" aria-live="polite"></div>
+      <div id="modal-root"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+/* ===== Exact WZ随机助手 color engine (mirrors utils/color-palette.js) ===== */
+const PRESETS = {
+  green: '#28764f',
+  blue: '#4268af',
+  amber: '#a56b28',
+  plum: '#916098',
+  wzred: '#9f2925'
+};
+const HOLIDAY_TINTS = {
+  christmas: { light: '#b83232', dark: '#d45a5a' },
+  newyear:   { light: '#c48f2e', dark: '#e5b95b' }
+};
+function rgb(h) { return h.slice(1).match(/../g).map(v => parseInt(v, 16)); }
+function hex(arr) { return '#' + arr.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join(''); }
+function mix(a, b, t) { const tb = rgb(b); return hex(rgb(a).map((v, i) => v + (tb[i] - v) * t)); }
+function lum(c) {
+  const s = rgb(c).map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return s[0] * 0.2126 + s[1] * 0.7152 + s[2] * 0.0722;
+}
+function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function hexToHsv(c) {
+  const [r, g, b] = rgb(c).map(v => v / 255), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  const h = !d ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
+}
+function hsvToHex(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return hex([f(5), f(3), f(1)].map(n => n * 255));
+}
+function computeTheme(seed, mode, holiday) {
+  const dark = mode === 'dark';
+  const bases = dark
+    ? { bg: '#171819', surface: '#232426', 'surface-2': '#2e3033', 'surface-3': '#3b3d40', line: '#45484b', 'line-strong': '#63676b' }
+    : { bg: '#f4f2ef', surface: '#ffffff', 'surface-2': '#edebe9', 'surface-3': '#e3e3e3', line: '#e0e1e3', 'line-strong': '#c6c9cd' };
+  const hsv = hexToHsv(seed);
+  const tint = dark && hsv.s > 0.07 ? hsvToHex(hsv.h, Math.min(hsv.s, 0.8), 0.26) : null;
+  const n = {};
+  for (const k of Object.keys(bases)) {
+    if (!dark && k === 'surface') n[k] = bases[k];
+    else if (tint && ['bg', 'surface', 'surface-2', 'surface-3'].includes(k)) n[k] = mix(bases[k], tint, 0.35);
+    else n[k] = mix(bases[k], seed, dark ? 0.035 : 0.012);
+  }
+  const target = dark ? '#ffffff' : '#000000';
+  const on = dark ? '#141516' : '#ffffff';
+  let accent = seed;
+  const readable = c => {
+    const weak = mix(n.bg, c, dark ? 0.12 : 0.06);
+    return [n.bg, n.surface, n['surface-2'], weak, on].every(bg => contrast(c, bg) >= 4.5);
+  };
+  if (dark) {
+    const sat = Math.min(hsv.s, 0.7);
+    let found = false;
+    for (let st = 0; st <= 70 && !found; st++) {
+      const s = Math.max(0, sat - st / 100);
+      for (let lv = Math.ceil(Math.max(hsv.v, 0.7) * 100); lv <= 100; lv++) {
+        const cand = hsvToHex(hsv.h, s, lv / 100);
+        if (readable(cand)) { accent = cand; found = true; break; }
+      }
+    }
+    if (!found) accent = '#ffffff';
+  } else {
+    for (let i = 0; i <= 100; i++) {
+      accent = mix(seed, target, i / 100);
+      if (readable(accent)) break;
+    }
+  }
+  const [ar, ag, ab] = rgb(accent);
+  const festSeed = holiday !== 'none' ? HOLIDAY_TINTS[holiday][dark ? 'dark' : 'light'] : seed;
+  return {
+    ...n,
+    'text-1': dark ? '#f3f3f4' : '#1b1b1d',
+    'text-2': dark ? '#c5c7ca' : '#5f6066',
+    'text-3': dark ? '#afb2b6' : '#62656b',
+    accent,
+    'accent-weak': mix(n.bg, accent, dark ? 0.12 : 0.06),
+    'accent-pressed': mix(accent, target, 0.12),
+    'on-accent': on,
+    'grad-start': mix(n.bg, accent, 0.13),
+    'grad-mid': mix(n.bg, accent, 0.045),
+    'fest-tint-start': mix(n.bg, festSeed, dark ? 0.18 : 0.14),
+    'fest-tint-mid': mix(n.bg, festSeed, dark ? 0.06 : 0.045),
+    'fest-flake-color': dark ? '#e8f0f8' : '#7f9cb8',
+    'focus-ring': dark
+      ? `0 0 0 1px rgba(${ar},${ag},${ab},.18), 0 0 10px 2px rgba(${ar},${ag},${ab},.30)`
+      : `0 0 0 1px rgba(${ar},${ag},${ab},.12), 0 0 8px 1px rgba(${ar},${ag},${ab},.22)`
+  };
+}
+
+/* ===== Inline crisp vector SVGs ===== */
+const SVG = {
+  dice: `<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+    <rect x="2" y="2" width="28" height="28" rx="7" fill="#faf9f6" stroke="rgba(0,0,0,.12)" stroke-width="1.4"/>
+    <circle cx="10.5" cy="10.5" r="2.3" fill="#28764f"/>
+    <circle cx="21.5" cy="10.5" r="2.3" fill="#28764f"/>
+    <circle cx="16" cy="16" r="2.6" fill="#d96b27"/>
+    <circle cx="10.5" cy="21.5" r="2.3" fill="#28764f"/>
+    <circle cx="21.5" cy="21.5" r="2.3" fill="#28764f"/>
+  </svg>`,
+  xmasTree: (size = 28, cls = '') => `<svg ${cls ? `class="${cls}"` : ''} width="${size}" height="${size}" viewBox="0 0 32 34" aria-hidden="true">
+    <rect x="13.8" y="26.5" width="4.4" height="5.5" rx="1.2" fill="#8b5a3c"/>
+    <path d="M16 14 L27.5 27 C27.9 27.5 27.5 28.2 26.8 28.2 H5.2 C4.5 28.2 4.1 27.5 4.5 27 Z" fill="#245d43"/>
+    <path d="M16 9 L25 20.8 C25.4 21.3 25 22 24.3 22 H7.7 C7 22 6.6 21.3 7 20.8 Z" fill="#2d7453"/>
+    <path d="M16 4.8 L22.2 14.3 C22.6 14.8 22.2 15.5 21.5 15.5 H10.5 C9.8 15.5 9.4 14.8 9.8 14.3 Z" fill="#3a8c65"/>
+    <path d="M12.5 14.6 Q16 16.2 19.5 14.6" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="1" stroke-linecap="round"/>
+    <path d="M16 0.6 L17.1 3.1 L19.8 3.3 L17.7 5.1 L18.3 7.7 L16 6.3 L13.7 7.7 L14.3 5.1 L12.2 3.3 L14.9 3.1 Z" fill="#ebb949"/>
+    <circle cx="13.4" cy="18.6" r="1.45" fill="#d14949"/>
+    <circle cx="19.2" cy="23.4" r="1.5" fill="#f0c75e"/>
+    <circle cx="11.2" cy="25.2" r="1.35" fill="#f0c75e"/>
+    <circle cx="19.5" cy="18.2" r="1.15" fill="#f5fbff" opacity=".9"/>
+  </svg>`,
+  nyStar: (cls = 'dice-star') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2 L14.4 9.2 L22 12 L14.4 14.8 L12 22 L9.6 14.8 L2 12 L9.6 9.2 Z" fill="#e5b34c" stroke="#b78328" stroke-width="0.8"/>
+    <circle cx="12" cy="12" r="2" fill="#fff5d6"/>
+  </svg>`,
+  snowflake: (size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+    <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/>
+    <path d="m9.5 4.5 2.5 2.5 2.5-2.5M9.5 19.5l2.5-2.5 2.5 2.5M4.5 9.5 7 12l-2.5 2.5M19.5 9.5 17 12l2.5 2.5"/>
+  </svg>`,
+  snowWideA: `<div class="snow-cap" aria-hidden="true"><svg viewBox="0 0 340 20" preserveAspectRatio="none">
+    <path class="snow-body" d="M2,10 C8,3 24,2 40,4.5 C58,7 72,1.5 102,2 C132,2.5 148,7.5 174,5 C200,2.5 218,1.5 248,3.5 C276,5.5 294,1.8 318,4 C330,5 338,7.5 336,11.5 C328,13.5 316,10.5 302,12 C286,14 274,17.5 262,14.5 C250,11.5 238,12 220,13.5 C202,15 188,17.5 176,13.5 C164,9.5 148,13 128,14 C106,15 92,11.5 72,13.5 C52,15.5 40,18 28,14 C18,11 8,12.5 2,11 Z"/>
+    <path class="snow-rim" d="M3,11.5 C12,12.5 20,11.5 28,14 C40,18 52,15.5 72,13.5 C92,11.5 106,15 128,14 C148,13 164,9.5 176,13.5 C188,17.5 202,15 220,13.5 C238,12 250,11.5 262,14.5 C274,17.5 286,14 302,12 C316,10.5 328,13.5 335,11.5"/>
+    <path class="snow-hi" d="M20,4.5 C34,3 48,4.2 58,5.2 M88,3.2 C106,2.6 124,4 138,5.2 M212,3.4 C230,2.8 246,3.8 260,5 M294,4.2 C308,3.4 320,4 328,5.8"/>
+  </svg></div>`,
+  snowWideB: `<div class="snow-cap" aria-hidden="true"><svg viewBox="0 0 340 20" preserveAspectRatio="none">
+    <path class="snow-body" d="M2,10 C12,3 34,2 58,4.5 C84,7 104,1.5 136,2.5 C168,3.5 186,8 214,5 C242,2 264,2 292,4 C312,5.5 332,3 337,10.5 C334,13 316,11.5 296,14 C278,16.5 264,12 242,13.5 C218,15 202,18 188,13.5 C172,9.5 154,13.5 130,14 C104,14.5 90,11 70,14 C50,17 34,11.5 14,13 C5,13.5 1,12 2,10 Z"/>
+    <path class="snow-rim" d="M3,12 C18,13 42,11.5 70,14 C90,11 104,14.5 130,14 C154,13.5 172,9.5 188,13.5 C202,18 218,15 242,13.5 C264,12 278,16.5 296,14 C316,11.5 332,13 336,11"/>
+    <path class="snow-hi" d="M22,4.4 C40,3.2 54,4.2 66,5.4 M120,3.4 C138,2.8 156,4.2 170,5.4 M246,3.6 C264,2.8 282,3.8 296,5"/>
+  </svg></div>`,
+  snowEntry: `<div class="snow-cap entry-wide" aria-hidden="true"><svg viewBox="0 0 260 14" preserveAspectRatio="none">
+    <path class="snow-body" d="M2,7 C10,2 28,2 48,4 C68,6 88,1.5 118,2.5 C148,3.5 168,6.5 194,4 C218,1.8 244,2 257,7.5 C254,10.5 234,8.5 212,10.2 C192,11.8 176,8.5 154,10 C130,11.5 112,13 98,9.8 C82,7 64,10.5 42,10 C22,9.5 8,10.8 2,8.5 Z"/>
+    <path class="snow-rim" d="M3,9 C16,10.2 28,9.5 42,10 C64,10.5 82,7 98,9.8 C112,13 130,11.5 154,10 C176,8.5 192,11.8 212,10.2 C234,8.5 250,10.5 256,8"/>
+  </svg></div>`,
+  snowSquare: `<div class="snow-cap entry-square" aria-hidden="true"><svg viewBox="0 0 56 14" preserveAspectRatio="none">
+    <path class="snow-body" d="M2,8 C6,3 14,2 22,3 C30,4 38,1.5 47,4 C52,5.5 55,7 54,9 C48,11 40,8.5 32,10.2 C24,11.8 16,8.5 8,10 C4,10.6 1,9.5 2,8 Z"/>
+    <path class="snow-rim" d="M3,9.2 C10,10.5 18,8.8 24,10.4 C30,11.8 38,8.6 46,10 C50,10.6 53,9.8 54,9"/>
+  </svg></div>`,
+  musicList: `<svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h8M4 15h6"/><path d="M14 14.5a1.5 1.5 0 1 1-1.5-1.5"/><path d="M14 14.5V9.5l3-.8"/></svg>`,
+  person: `<svg viewBox="0 0 20 20"><circle cx="10" cy="6.8" r="3"/><path d="M4.2 16.2c.6-2.9 2.9-4.5 5.8-4.5s5.2 1.6 5.8 4.5"/></svg>`,
+  heart: `<svg viewBox="0 0 20 20"><path d="M10 16.5s-6-3.7-6-8a3.6 3.6 0 0 1 6-2.7 3.6 3.6 0 0 1 6 2.7c0 4.3-6 8-6 8Z"/></svg>`,
+  heartSolid: `<svg viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M10 16.5s-6-3.7-6-8a3.6 3.6 0 0 1 6-2.7 3.6 3.6 0 0 1 6 2.7c0 4.3-6 8-6 8Z"/></svg>`,
+  history: `<svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 1.8-4.2L4 7.6"/><path d="M4 4.2v3.4h3.4"/><path d="M10 7v3.4l2.4 1.4"/></svg>`,
+  palette: `<svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 0 14h1c1.6 0 2-1.8 1-2.8-.8-.8-.4-1.8 1-1.8h1.8c2.6 0 2.6-9.4-4.8-9.4Z"/><circle cx="7" cy="8.5" r=".7" fill="currentColor"/><circle cx="10" cy="6.5" r=".7" fill="currentColor"/><circle cx="13" cy="8.5" r=".7" fill="currentColor"/></svg>`,
+  about: `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M10 9v4.5M10 6.4h.01"/></svg>`,
+  feedback: `<svg viewBox="0 0 20 20"><path d="M4 4h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8l-4 3V5a1 1 0 0 1 1-1Z"/><path d="M7 8h6M7 11h4"/></svg>`,
+  help: `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M7.9 7.8a2.2 2.2 0 0 1 4.2.7c0 1.4-2.1 1.7-2.1 3"/><path d="M10 14h.01"/></svg>`,
+  changelog: `<svg viewBox="0 0 20 20"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h4"/></svg>`,
+  admin: `<svg viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>`,
+  edit: `<svg viewBox="0 0 20 20"><path d="m4 13.5-1 3.5 3.5-1L16 6.5 13.5 4 4 13.5Z"/><path d="m11.5 6 2.5 2.5"/></svg>`,
+  chevron: `<svg class="list-arrow" viewBox="0 0 20 20"><path d="m7.5 5 5 5-5 5"/></svg>`,
+  bellMuted: `<svg viewBox="0 0 20 20"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 4.5-2 5.5-2 5.5h13s-2-1-2-5.5A4.5 4.5 0 0 0 10 3Z"/><path d="M8.5 16a1.6 1.6 0 0 0 3 0"/></svg>`
+};
+
+/* ===== Sample data & quotes ===== */
+const EGG_QUOTES = {
+  christmas: [
+    '平安夜快乐！不管今年有没有下雪，愿广播里的下一首歌刚好合你心意。',
+    '点亮这棵小圣诞树，收到一份冬日彩蛋。点一首想送给今年自己的歌吧。',
+    '窗外风有点凉，记得添衣服。今晚的歌单，留一份温暖给你。',
+    '圣诞老人大概也在排队点歌，不过这周还是先留给你一次机会。'
+  ],
+  newyear: [
+    '2026 即将翻页。这一年听过的歌、等过的周五，谢谢你一直都在。',
+    '新年第一首歌想听什么？愿你明年的每一次等待，都有好消息。',
+    '跨年倒计时！把还没说完的心愿，悄悄藏进备注里吧。',
+    '旧岁将尽，新岁序开。2027，继续和广播站一起听歌吧。'
+  ],
+  none: [
+    '你发现了藏在标题里的小骰子。祝你这周抽中想听的歌。',
+    '嗒哒！平日里的小惊喜，记得每周五晚来点歌呀。'
+  ]
+};
+const FOOTER_WHISPERS = {
+  christmas: '平安夜快乐，愿这首歌刚好温暖你。',
+  newyear: '新年快乐，2027 继续一起听歌。'
+};
+const PLAYLIST = [
+  {
+    day: '周一', date: '12.21',
+    songs: [
+      { id: 's1', no: 1, title: 'Last Christmas', singer: 'Wham!', note: '想送给高二（3）班', count: 14, liked: false },
+      { id: 's2', no: 2, title: '稻香', singer: '周杰伦', note: '', count: 9, liked: true },
+      { id: 's3', no: 3, title: '圣诞星', singer: '周杰伦 / 杨瑞代', note: 'Live 版优先', count: 18, liked: false }
+    ]
+  },
+  {
+    day: '周二', date: '12.22',
+    songs: [
+      { id: 's4', no: 4, title: '雪落下的声音', singer: '陆虎', note: '', count: 11, liked: false },
+      { id: 's5', no: 5, title: 'My Heart Will Go On', singer: 'Céline Dion', note: '', count: 7, liked: false },
+      { id: 's6', no: 6, title: '新年快乐', singer: '水木年华', note: '提前许愿跨年', count: 6, liked: false }
+    ]
+  },
+  {
+    day: '周三', date: '12.23',
+    songs: [
+      { id: 's7', no: 7, title: '平凡之路', singer: '朴树', note: '', count: 12, liked: false },
+      { id: 's8', no: 8, title: 'All I Want for Christmas Is You', singer: 'Mariah Carey', note: '氛围拉满', count: 21, liked: false }
+    ]
+  },
+  {
+    day: '周四', date: '12.24',
+    songs: [
+      { id: 's9', no: 9, title: '告白气球', singer: '周杰伦', note: '平安夜快乐', count: 16, liked: false },
+      { id: 's10', no: 10, title: 'Snowman', singer: 'Sia', note: '', count: 19, liked: false },
+      { id: 's11', no: 11, title: '富士山下', singer: '陈奕迅', note: '', count: 13, liked: false }
+    ]
+  },
+  {
+    day: '周五', date: '12.25',
+    songs: [
+      { id: 's12', no: 12, title: 'Jingle Bell Rock', singer: 'Bobby Helms', note: '放学前播一首', count: 15, liked: false },
+      { id: 's13', no: 13, title: '光年之外', singer: 'G.E.M. 邓紫棋', note: '', count: 10, liked: false },
+      { id: 's14', no: 14, title: '晴天', singer: '周杰伦', note: '', count: 24, liked: false }
+    ]
+  }
+];
+
+/* ===== State ===== */
+const state = {
+  holiday: 'christmas',   // 'none' | 'christmas' | 'newyear'
+  route: 'home-open',     // 'home-open' | 'home-published' | 'playlist' | 'my' | 'about'
+  mode: 'light',          // 'light' | 'dark'
+  palette: 'green',       // PRESETS key
+  tintPolicy: 'keep',     // 'keep' | 'holiday'
+  motion: 'subtle',       // 'static' | 'subtle' | 'rich'
+  diceTaps: 0,
+  diceTimer: null,
+  quoteIdx: 0,
+  activeTab: 0
+};
+let toastTimer = null;
+
+/* ===== Damped Inertia Scroll-Parallax Engine ===== */
+let targetScroll = 0;
+let smoothScroll = 0;
+let parallaxRaf = null;
+function applyParallaxTransform() {
+  const layers = $$('#ambient-layer .parallax-layer');
+  const vel = targetScroll - smoothScroll;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  layers.forEach(layer => {
+    const depth = parseFloat(layer.dataset.depth) || 0.2;
+    if (state.motion === 'static' || reduced) {
+      layer.style.transform = 'translate3d(0,0,0)';
+      return;
+    }
+    const y = -(smoothScroll * depth);
+    const x = Math.max(-10, Math.min(10, vel * 0.065)) * depth;
+    layer.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+  });
+}
+function tickParallax() {
+  const diff = targetScroll - smoothScroll;
+  smoothScroll += diff * 0.085;
+  applyParallaxTransform();
+  if (Math.abs(diff) > 0.25) {
+    parallaxRaf = requestAnimationFrame(tickParallax);
+  } else {
+    smoothScroll = targetScroll;
+    applyParallaxTransform();
+    parallaxRaf = null;
+  }
+}
+function wakeParallax() {
+  if (!parallaxRaf && state.holiday !== 'none' && state.motion !== 'static') {
+    parallaxRaf = requestAnimationFrame(tickParallax);
+  }
+}
+function resetScrollParallax() {
+  const sc = $('#phone-scroll');
+  if (sc) sc.scrollTop = 0;
+  targetScroll = 0;
+  smoothScroll = 0;
+  if (parallaxRaf) { cancelAnimationFrame(parallaxRaf); parallaxRaf = null; }
+  applyParallaxTransform();
+}
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+/* ===== Apply theme tokens ===== */
+function applyTheme() {
+  const root = document.documentElement;
+  const device = $('#device');
+  root.dataset.mode = state.mode;
+  device.dataset.holiday = state.holiday;
+  device.dataset.motion = state.motion;
+  device.classList.toggle('holiday-tint', state.tintPolicy === 'holiday' && state.holiday !== 'none');
+
+  const tokens = computeTheme(PRESETS[state.palette], state.mode, state.holiday);
+  for (const [k, v] of Object.entries(tokens)) {
+    root.style.setProperty('--' + k, v);
+  }
+  $('#mode-toggle').textContent = state.mode === 'dark' ? '切换浅色' : '切换深色';
+}
+
+/* ===== 3-layer Foreground Snow Pellets / Sparkles ===== */
+function renderAmbient() {
+  const layer = $('#ambient-layer');
+  if (state.holiday === 'none' || state.motion === 'static') {
+    layer.innerHTML = '';
+    return;
+  }
+  const rich = state.motion === 'rich';
+  const snowConfigs = [
+    { depth: 0.18, count: rich ? 18 : 9,  sizeBase: 2.6, sizeVar: 1.0, opBase: 0.50, durBase: 16.5, soft: false },
+    { depth: 0.36, count: rich ? 16 : 8,  sizeBase: 4.2, sizeVar: 1.3, opBase: 0.68, durBase: 12.2, soft: false },
+    { depth: 0.58, count: rich ? 10 : 5,  sizeBase: 6.4, sizeVar: 2.0, opBase: 0.80, durBase: 8.8,  soft: true }
+  ];
+  const starConfigs = [
+    { depth: 0.18, count: rich ? 9 : 4, sizeBase: 8,  opBase: 0.28, durBase: 17 },
+    { depth: 0.36, count: rich ? 9 : 4, sizeBase: 11, opBase: 0.42, durBase: 12.5 },
+    { depth: 0.58, count: rich ? 7 : 3, sizeBase: 14, opBase: 0.56, durBase: 9.2 }
+  ];
+  const configs = state.holiday === 'christmas' ? snowConfigs : starConfigs;
+  let html = '';
+  configs.forEach((cfg, li) => {
+    html += `<div class="parallax-layer" data-depth="${cfg.depth}">`;
+    for (let i = 0; i < cfg.count; i++) {
+      const seed = li * 37 + i * 23 + 5;
+      const left = ((seed * 29 + 11) % 90) + 5;
+      if (state.holiday === 'christmas') {
+        const size = (cfg.sizeBase + (i % 3) * (cfg.sizeVar / 2)).toFixed(1);
+        const op = Math.min(0.95, cfg.opBase + (i % 2) * 0.12).toFixed(2);
+        const dur = (cfg.durBase + (i % 4) * 1.9).toFixed(1);
+        const delay = -((seed * 1.45) % Number(dur)).toFixed(2);
+        const drift = (i % 2 === 0 ? 1 : -1) * (12 + li * 6 + (i % 3) * 6);
+        const softCls = cfg.soft ? ' soft' : '';
+        html += `<span class="flake" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;--drift:${drift}px;--op:${op}"><i class="snow-pellet${softCls}" style="width:${size}px;height:${size}px"></i></span>`;
+      } else {
+        const size = cfg.sizeBase + (i % 2) * 2;
+        const op = (cfg.opBase + (i % 2) * 0.1).toFixed(2);
+        const top = 36 + ((seed * 47) % 720);
+        const dur = (2.8 + (i % 4) * 0.8 + li * 0.4).toFixed(1);
+        const delay = -((seed * 0.65) % Number(dur)).toFixed(2);
+        const starSvg = SVG.nyStar('').replace('class=""', `style="width:${size}px;height:${size}px;display:block"`);
+        html += `<span class="sparkle" style="left:${left}%;top:${top}px;animation-duration:${dur}s;animation-delay:${delay}s;--op:${op}">${starSvg}</span>`;
+      }
+    }
+    html += `</div>`;
+  });
+  layer.innerHTML = html;
+  applyParallaxTransform();
+}
+
+/* ===== Toast & Burst Particles / Confetti Ribbons ===== */
+function showToast(msg, ms = 2200) {
+  clearTimeout(toastTimer);
+  $('#toast-root').innerHTML = `<div class="toast">${esc(msg)}</div>`;
+  toastTimer = setTimeout(() => { $('#toast-root').innerHTML = ''; }, ms);
+}
+function spawnBurst(anchorEl, count = 6, mode = 'festive') {
+  const deviceRect = $('#device').getBoundingClientRect();
+  const rect = anchorEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2 - deviceRect.left;
+  const cy = rect.top + rect.height / 2 - deviceRect.top;
+  const layer = $('#burst-layer');
+
+  const colors = state.holiday === 'christmas'
+    ? ['#c0392b', '#2d6a4f', '#ebb949', '#7f9cb8', '#d96b27']
+    : state.holiday === 'newyear'
+      ? ['#d8a346', '#f2cc7e', '#b78328', '#e07a5f', '#28764f']
+      : ['#28764f', '#4268af', '#ebb949', '#c23b3b', '#916098'];
+
+  if (mode === 'confetti') {
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      const isRibbon = i % 3 !== 0;
+      const spread = (Math.PI * 0.92) * ((i / (count - 1)) - 0.5) * 2;
+      const dx = Math.sin(spread) * (48 + Math.random() * 58);
+      const peak = -(42 + Math.random() * 48);
+      const endY = 12 + Math.random() * 34;
+      const col = colors[i % colors.length];
+      p.style.left = (cx + (Math.random() - 0.5) * 26).toFixed(1) + 'px';
+      p.style.top = cy.toFixed(1) + 'px';
+      if (isRibbon) {
+        p.className = 'ribbon-p';
+        p.style.setProperty('--rw', (9 + Math.random() * 5).toFixed(1) + 'px');
+        p.style.setProperty('--rh', (3.6 + Math.random() * 1.8).toFixed(1) + 'px');
+        p.style.setProperty('--rc', col);
+        p.style.setProperty('--r0', (Math.random() * 180).toFixed(0) + 'deg');
+        p.style.setProperty('--dx', dx.toFixed(1) + 'px');
+        p.style.setProperty('--dy-peak', peak.toFixed(1) + 'px');
+        p.style.setProperty('--dy-end', endY.toFixed(1) + 'px');
+        p.style.setProperty('--rot', ((i % 2 ? 1 : -1) * (240 + Math.random() * 180)).toFixed(0) + 'deg');
+        p.style.setProperty('--dur', (0.88 + Math.random() * 0.28).toFixed(2) + 's');
+      } else {
+        p.className = 'burst-p';
+        p.style.color = col;
+        p.style.setProperty('--dx', dx.toFixed(1) + 'px');
+        p.style.setProperty('--dy', peak.toFixed(1) + 'px');
+        p.style.setProperty('--rot', ((i % 2 ? 1 : -1) * (90 + Math.random() * 90)).toFixed(0) + 'deg');
+        p.style.setProperty('--dur', (0.76 + Math.random() * 0.2).toFixed(2) + 's');
+        p.innerHTML = state.holiday === 'christmas'
+          ? `<span class="snow-pellet" style="width:${(4.5 + Math.random() * 2.5).toFixed(1)}px;height:${(4.5 + Math.random() * 2.5).toFixed(1)}px"></span>`
+          : state.holiday === 'newyear'
+            ? `<svg width="10" height="10" viewBox="0 0 24 24"><path d="M12 2 L14.4 9.2 L22 12 L14.4 14.8 L12 22 L9.6 14.8 L2 12 L9.6 9.2 Z" fill="${col}"/></svg>`
+            : `<span style="display:block;width:6px;height:6px;border-radius:50%;background:${col}"></span>`;
+      }
+      layer.appendChild(p);
+      setTimeout(() => p.remove(), 1250);
+    }
+    return;
+  }
+
+  if (state.holiday === 'none') return;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('span');
+    p.className = 'burst-p';
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+    const dist = 24 + Math.random() * 26;
+    const col = colors[i % colors.length];
+    p.style.left = cx + 'px';
+    p.style.top = cy + 'px';
+    p.style.color = col;
+    p.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1) + 'px');
+    p.style.setProperty('--dy', (Math.sin(angle) * dist - 14).toFixed(1) + 'px');
+    p.style.setProperty('--rot', ((i % 2 ? 1 : -1) * (50 + Math.random() * 80)).toFixed(0) + 'deg');
+    p.innerHTML = state.holiday === 'christmas'
+      ? (i % 2 === 0
+        ? `<span class="snow-pellet" style="width:5.5px;height:5.5px"></span>`
+        : `<span style="display:block;width:5px;height:5px;border-radius:50%;background:${col}"></span>`)
+      : `<svg width="10" height="10" viewBox="0 0 24 24"><path d="M12 2 L14.4 9.2 L22 12 L14.4 14.8 L12 22 L9.6 14.8 L2 12 L9.6 9.2 Z" fill="${col}"/></svg>`;
+    layer.appendChild(p);
+    setTimeout(() => p.remove(), 860);
+  }
+}
+
+/* ===== Holiday Easter Egg Modal ===== */
+function openEggModal() {
+  const h = state.holiday;
+  const quotes = EGG_QUOTES[h];
+  const quote = quotes[state.quoteIdx % quotes.length];
+  const badge = h === 'christmas' ? '圣诞限定彩蛋 · 12.24–12.25' : (h === 'newyear' ? '跨年限定彩蛋 · 12.31–1.1' : '隐藏彩蛋');
+  const title = h === 'christmas' ? '圣诞树的广播签语' : (h === 'newyear' ? '2026 → 2027 跨年签语' : '被你发现啦');
+  const icon = h === 'christmas' ? SVG.xmasTree(44) : (h === 'newyear' ? SVG.nyStar('').replace('class=""', 'style="width:38px;height:38px;display:block"') : SVG.dice);
+  const cls = h === 'christmas' ? 'xmas' : (h === 'newyear' ? 'ny' : '');
+  $('#modal-root').innerHTML = `
+    <div class="modal-mask" id="egg-mask">
+      <div class="egg-card ${cls}" role="dialog" aria-label="${esc(title)}">
+        <div class="egg-card-glow"></div>
+        <span class="egg-badge">${esc(badge)}</span>
+        <div class="egg-icon-box">${icon}</div>
+        <div class="egg-title">${esc(title)}</div>
+        <p class="egg-quote">${esc(quote)}</p>
+        <div class="egg-meta">连点首页左上角图标 5 次触发 · 本期限定演示</div>
+        <div class="egg-actions">
+          <button class="egg-btn-sec" id="egg-next">换一句</button>
+          <button class="egg-btn-pri" id="egg-close">收下祝福</button>
+        </div>
+      </div>
+    </div>`;
+  $('#egg-close').onclick = () => { $('#modal-root').innerHTML = ''; };
+  $('#egg-next').onclick = () => { state.quoteIdx++; openEggModal(); };
+  $('#egg-mask').onclick = e => { if (e.target.id === 'egg-mask') $('#modal-root').innerHTML = ''; };
+}
+
+/* ===== Page renderers ===== */
+function brandRowHtml() {
+  const chip = state.holiday === 'christmas'
+    ? `<span class="holiday-chip xmas">圣诞限定</span>`
+    : state.holiday === 'newyear'
+      ? `<span class="holiday-chip ny">2027</span>`
+      : '';
+  const entryIcon = state.holiday === 'christmas'
+    ? SVG.xmasTree(28)
+    : state.holiday === 'newyear'
+      ? `${SVG.dice}${SVG.nyStar('dice-star')}`
+      : SVG.dice;
+  const hint = state.diceTaps > 0 && state.diceTaps < 5
+    ? `<span class="dice-tap-hint">再点 ${5 - state.diceTaps} 次…</span>`
+    : '';
+  return `<div class="brand-row">
+    <div class="brand-left">
+      <button class="dice-btn" id="dice-btn" aria-label="点击五次触发彩蛋">${entryIcon}</button>
+      <span class="brand-name">WZ随机助手</span>
+      ${chip}
+    </div>
+    ${hint}
+  </div>`;
+}
+
+function whisperHtml() {
+  if (state.holiday === 'christmas') {
+    return `<div class="holiday-whisper xmas"><span class="dot-orn"></span><span>愿今晚广播里的歌，刚好温暖你</span><span class="dot-orn"></span></div>`;
+  }
+  if (state.holiday === 'newyear') {
+    return `<div class="holiday-whisper ny"><span class="dot-orn"></span><span>旧岁将尽，明年继续一起听歌</span><span class="dot-orn"></span></div>`;
+  }
+  return '';
+}
+
+function renderHomeOpen() {
+  const heroTitle = state.holiday === 'christmas'
+    ? '平安夜，想听什么？'
+    : state.holiday === 'newyear'
+      ? '新年第一首，想听什么？'
+      : '这周，想听什么？';
+  const placeholder = state.holiday === 'christmas'
+    ? '例如：Last Christmas / 圣诞星'
+    : state.holiday === 'newyear'
+      ? '例如：新年快乐 / 追光者'
+      : '例如：稻香';
+  return `${brandRowHtml()}
+    <div class="status-row">
+      <span class="status-dot open"></span>
+      <span>点歌通道开放中</span>
+      <span class="status-deadline num">还剩 1 天 18 小时</span>
+    </div>
+    <h1 class="hero-title">${esc(heroTitle)}</h1>
+    <p class="hero-desc">每人每周一次，提交后不可修改。</p>
+    <p class="sub-count">本周已有 <span class="num">42</span> 人提交</p>
+
+    <div class="card">
+      ${SVG.snowWideA}
+      <div class="section-head">
+        <span class="section-title">填写点歌信息</span>
+        <button class="share-btn" id="demo-share">识别分享链接</button>
+      </div>
+      <div class="field-group">
+        <label class="field-label">验证码</label>
+        <div class="input-shell"><input class="num" placeholder="输入本周验证码" value="XMAS26"></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">歌名</label>
+        <div class="input-shell"><input placeholder="${esc(placeholder)}"></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">歌手</label>
+        <div class="input-shell"><input placeholder="例如：周杰伦"></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">特殊备注 <span class="field-opt">选填</span></label>
+        <div class="input-shell"><input placeholder="例如：Live版"></div>
+      </div>
+      <button class="primary-btn" id="submit-btn">提交本周点歌</button>
+      <div class="help-row"><button class="text-link" id="go-about-help">点歌说明 ›</button></div>
+    </div>
+
+    <div class="entry-row">
+      <button class="home-entry" data-go="playlist">${SVG.snowEntry}${SVG.musicList}<span class="e-label">查看已发布歌单</span><span class="e-arrow">›</span></button>
+      <button class="home-entry my-sq" data-go="my">${SVG.snowSquare}${SVG.person}<span class="e-label">我的</span></button>
+    </div>
+    ${whisperHtml()}`;
+}
+
+function renderHomePublished() {
+  const rows = [
+    { no: 1, title: 'Last Christmas', singer: 'Wham!', day: '周一' },
+    { no: 2, title: '稻香', singer: '周杰伦', day: '周一' },
+    { no: 3, title: '圣诞星', singer: '周杰伦 / 杨瑞代', day: '周一' },
+    { no: 4, title: '雪落下的声音', singer: '陆虎', day: '周二' }
+  ];
+  return `${brandRowHtml()}
+    <div class="status-row">
+      <span class="status-dot"></span>
+      <span>点歌通道已关闭</span>
+    </div>
+    <h1 class="hero-title">本期歌单已发布</h1>
+    <p class="hero-desc">下次开放：<span class="num">12月25日（周五）20:00</span></p>
+
+    <div class="card">
+      ${SVG.snowWideB}
+      <div class="section-head">
+        <span class="section-title num">2026.12.21期</span>
+        <span class="preview-count num">共 20 首</span>
+      </div>
+      ${rows.map((r, i) => `<div class="preview-row ${i === 3 ? 'faded' : ''}">
+        <span class="preview-num num">${r.no}</span>
+        <div class="preview-song">
+          <span class="preview-title">${esc(r.title)}</span>
+          <span class="preview-singer">${esc(r.singer)}</span>
+        </div>
+        <span class="preview-day">${r.day}</span>
+      </div>`).join('')}
+      <button class="primary-btn" data-go="playlist">查看完整歌单 ›</button>
+    </div>
+
+    <div class="entry-row">
+      <button class="home-entry" data-go="playlist">${SVG.snowEntry}${SVG.history}<span class="e-label">往期歌单</span><span class="e-arrow">›</span></button>
+      <button class="home-entry my-sq" data-go="my">${SVG.snowSquare}${SVG.person}<span class="e-label">我的</span></button>
+    </div>
+    ${whisperHtml()}`;
+}
+
+function renderPlaylist() {
+  const tabs = ['最新一期', '上一期', '更早一期'];
+  const festNote = state.holiday === 'christmas'
+    ? `<span class="pl-fest-sign xmas">${SVG.xmasTree(15)}<span>Merry Christmas · 祝你冬日平安喜乐</span></span>`
+    : state.holiday === 'newyear'
+      ? `<span class="pl-fest-sign ny">${SVG.nyStar('').replace('class=""', 'style="width:13px;height:13px"')}<span>Happy 2027 · 愿新年常有好歌相伴</span></span>`
+      : '';
+  return `<div class="pl-head">
+      <h1 class="page-title">每周歌单</h1>
+      <span class="notify-btn">${SVG.bellMuted}<span>本周已开启</span></span>
+    </div>
+    <div class="week-tabs">
+      ${tabs.map((t, i) => `<button class="week-tab ${state.activeTab === i ? 'active' : ''}" data-tab="${i}">${t}</button>`).join('')}
+    </div>
+    <div class="period-meta">
+      <span class="period-range num">2026年12月21日 - 12月25日</span>
+      <span class="period-count num">共 14 首（演示）</span>
+    </div>
+    <div class="copy-tip">
+      <span>上下滚动体验雪花视差 · 长按曲目复制</span>
+      <button class="export-link" id="demo-export">导出整期</button>
+    </div>
+    <div class="schedule-card">
+      ${SVG.snowWideA}
+      ${PLAYLIST.map(d => `<div class="day-section">
+        <div class="day-header">
+          <span class="day-title">${d.day}</span>
+          <span class="day-date num">${d.date}</span>
+          <span class="day-line"></span>
+        </div>
+        ${d.songs.map(s => `<div class="song-item">
+          <span class="song-no num">${s.no}</span>
+          <div class="song-info">
+            <span class="song-name">${esc(s.title)}</span>
+            <span class="song-singer">${esc(s.singer)}</span>
+            ${s.note ? `<div class="song-note"><span>备注</span><span>${esc(s.note)}</span></div>` : ''}
+          </div>
+          <button class="like-btn ${s.liked ? 'liked' : ''}" data-like="${s.id}" aria-label="${s.liked ? '取消喜欢' : '喜欢'}">
+            ${s.liked ? SVG.heartSolid : SVG.heart}
+            <span class="num">${s.count}</span>
+          </button>
+        </div>`).join('')}
+      </div>`).join('')}
+      <div class="pl-note">
+        <span class="pl-note-label">广播站说明</span>
+        <div>午间广播 12:15 准时播出，遇到调休顺延。</div>
+        ${festNote}
+      </div>
+    </div>`;
+}
+
+function renderMy() {
+  const avatarOrn = state.holiday === 'christmas' ? SVG.xmasTree(22, 'avatar-tree') : (state.holiday === 'newyear' ? SVG.nyStar('avatar-star') : '');
+  const footFest = state.holiday === 'christmas'
+    ? ` · <span class="fest-greet-xmas">圣诞快乐</span>`
+    : state.holiday === 'newyear'
+      ? ` · <span class="fest-greet-ny">新年快乐</span>`
+      : '';
+  return `<h1 class="page-title" style="margin-bottom:4px">我的</h1>
+    <div class="my-profile">
+      <div class="my-avatar-wrap">
+        <div class="my-avatar">WZ</div>
+        ${avatarOrn}
+      </div>
+      <div>
+        <div class="my-name-row"><span>听歌同学</span>${SVG.edit}</div>
+        <div class="my-sub">第一次点歌：2026.09.12</div>
+      </div>
+    </div>
+    <div class="my-week-card">
+      ${SVG.snowWideB}
+      <div class="my-week-top"><span>当前状态</span><span class="num">2026.12.21期</span></div>
+      <div class="my-week-title">本周已提交，等待抽取</div>
+      <button class="my-week-link" data-go="home-open">查看我的点歌 ›</button>
+    </div>
+    <div class="entry-list">
+      ${SVG.snowWideA}
+      <button class="list-entry" data-toast="演示：进入点歌记录"><span class="list-icon">${SVG.heart}</span><span class="list-text"><span class="list-title">点歌记录</span><span class="list-caption">我点过的歌，与我喜欢的歌</span></span>${SVG.chevron}</button>
+      <button class="list-entry" data-toast="演示：进入历史歌单"><span class="list-icon">${SVG.history}</span><span class="list-text"><span class="list-title">历史歌单</span><span class="list-caption">按月份查看最近六个月歌单</span></span>${SVG.chevron}</button>
+      <button class="list-entry" data-toast="演示：左侧可切换主题色和深浅模式"><span class="list-icon">${SVG.palette}</span><span class="list-text"><span class="list-title">外观设置</span><span class="list-caption">浅深模式、主题配色与自定义颜色</span></span>${SVG.chevron}</button>
+      <button class="list-entry" data-go="about"><span class="list-icon">${SVG.about}</span><span class="list-text"><span class="list-title-row"><span class="list-title">关于</span></span><span class="list-caption">使用说明、反馈与管理员验证</span></span>${SVG.chevron}</button>
+    </div>
+    <div class="my-foot">WZ随机助手 · v2.0${footFest}</div>`;
+}
+
+function renderAbout() {
+  const eggBtn = state.holiday === 'christmas'
+    ? `<button class="footer-egg-btn" id="footer-egg" aria-label="圣诞祝福">${SVG.xmasTree(19)}</button>`
+    : state.holiday === 'newyear'
+      ? `<button class="footer-egg-btn" id="footer-egg" aria-label="新年祝福">${SVG.nyStar('').replace('class=""', 'style="width:16px;height:16px;display:block"')}</button>`
+      : '';
+  return `<h1 class="page-title">关于</h1>
+    <p class="about-desc">了解工具，查看说明与管理入口。</p>
+    <div class="intro-card">
+      ${SVG.snowWideA}
+      <div class="intro-title">WZ随机助手</div>
+      <p class="intro-body">用于校园广播站每周点歌、随机抽取与排期发布。提交通道通常在每周五 20:00 至周日 20:00 开放。</p>
+      <span class="intro-ver">版本 v2.0</span>
+    </div>
+    <div class="entry-list">
+      ${SVG.snowWideB}
+      <button class="list-entry" data-toast="演示：进入反馈中心"><span class="list-icon">${SVG.feedback}</span><span class="list-text"><span class="list-title">反馈中心</span><span class="list-caption">使用反馈与功能投票</span></span>${SVG.chevron}</button>
+      <button class="list-entry" data-toast="演示：进入使用说明"><span class="list-icon">${SVG.help}</span><span class="list-text"><span class="list-title">使用说明</span><span class="list-caption">点歌规则、歌单查看与常见问题</span></span>${SVG.chevron}</button>
+      <button class="list-entry" data-toast="演示：进入更新日志"><span class="list-icon">${SVG.changelog}</span><span class="list-text"><span class="list-title">更新日志</span><span class="list-caption">查看版本变化与改进</span></span>${SVG.chevron}</button>
+      <button class="list-entry" data-toast="演示：管理员入口（保持素净不加装饰）"><span class="list-icon">${SVG.admin}</span><span class="list-text"><span class="list-title">管理员验证</span><span class="list-caption">管理人员使用</span></span>${SVG.chevron}</button>
+    </div>
+    <div class="about-footer">
+      <button class="privacy-link" data-toast="演示：打开隐私保护指引">隐私保护指引</button>
+      <div class="attr-row"><span>WZ随机助手 | @发牌的小度</span>${eggBtn}</div>
+    </div>`;
+}
+
+/* ===== Main render & binding ===== */
+function renderScreen() {
+  applyTheme();
+  renderAmbient();
+
+  const screen = $('#screen');
+  const back = $('#nav-back');
+  const isHome = state.route.startsWith('home');
+  back.style.visibility = isHome ? 'hidden' : 'visible';
+
+  screen.innerHTML =
+    state.route === 'home-open' ? renderHomeOpen() :
+    state.route === 'home-published' ? renderHomePublished() :
+    state.route === 'playlist' ? renderPlaylist() :
+    state.route === 'my' ? renderMy() :
+    renderAbout();
+
+  $$('#holiday-controls .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.holiday === state.holiday));
+  $$('#route-controls .route-btn').forEach(b => b.classList.toggle('active', b.dataset.route === state.route));
+  $$('[data-tint]').forEach(b => b.classList.toggle('active', b.dataset.tint === state.tintPolicy));
+  $$('#motion-controls .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.motion === state.motion));
+  $$('#palette-controls .swatch-btn').forEach(b => b.classList.toggle('active', b.dataset.palette === state.palette));
+
+  bindScreenEvents();
+}
+
+function bindScreenEvents() {
+  const dice = $('#dice-btn');
+  if (dice) {
+    dice.onclick = () => {
+      clearTimeout(state.diceTimer);
+      state.diceTaps = Math.min(5, state.diceTaps + 1);
+      if (state.diceTaps >= 5) {
+        state.diceTaps = 0;
+        spawnBurst(dice, 12, 'confetti');
+        openEggModal();
+        renderScreen();
+        return;
+      }
+      renderScreen();
+      const refreshed = $('#dice-btn');
+      if (refreshed) refreshed.classList.add('shake-' + state.diceTaps);
+      state.diceTimer = setTimeout(() => { state.diceTaps = 0; renderScreen(); }, 1800);
+    };
+  }
+  const submitBtn = $('#submit-btn');
+  if (submitBtn) {
+    submitBtn.onclick = () => {
+      spawnBurst(submitBtn, 16, 'confetti');
+      showToast(state.holiday === 'christmas'
+        ? '演示：点歌已收到，平安夜快乐'
+        : state.holiday === 'newyear'
+          ? '演示：点歌已收到，新年快乐'
+          : '演示：本周点歌已提交');
+    };
+  }
+  const share = $('#demo-share');
+  if (share) share.onclick = () => showToast('演示：打开分享链接识别抽屉');
+  const goHelp = $('#go-about-help');
+  if (goHelp) goHelp.onclick = () => showToast('演示：跳转使用说明');
+  const exp = $('#demo-export');
+  if (exp) exp.onclick = () => showToast('演示：导出整期歌单（导出图保持干净不加装饰）');
+
+  $$('[data-go]').forEach(el => {
+    el.onclick = () => {
+      state.route = el.dataset.go;
+      resetScrollParallax();
+      renderScreen();
+    };
+  });
+  $$('[data-toast]').forEach(el => {
+    el.onclick = () => showToast(el.dataset.toast);
+  });
+  $$('[data-tab]').forEach(el => {
+    el.onclick = () => {
+      state.activeTab = Number(el.dataset.tab);
+      renderScreen();
+    };
+  });
+  $$('[data-like]').forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.like;
+      for (const d of PLAYLIST) {
+        const song = d.songs.find(s => s.id === id);
+        if (song) {
+          song.liked = !song.liked;
+          song.count += song.liked ? 1 : -1;
+          if (song.liked) spawnBurst(el, 5, 'festive');
+          renderScreen();
+          break;
+        }
+      }
+    };
+  });
+  const footerEgg = $('#footer-egg');
+  if (footerEgg) {
+    footerEgg.onclick = () => {
+      spawnBurst(footerEgg, 7, 'festive');
+      showToast(FOOTER_WHISPERS[state.holiday] || '祝你天天开心');
+    };
+  }
+}
+
+/* ===== Workbench & scroll parallax bindings ===== */
+$('#phone-scroll').addEventListener('scroll', e => {
+  targetScroll = e.currentTarget.scrollTop;
+  wakeParallax();
+}, { passive: true });
+
+$$('#holiday-controls .seg-btn').forEach(b => {
+  b.onclick = () => { state.holiday = b.dataset.holiday; state.diceTaps = 0; resetScrollParallax(); renderScreen(); };
+});
+$$('#route-controls .route-btn').forEach(b => {
+  b.onclick = () => { state.route = b.dataset.route; resetScrollParallax(); renderScreen(); };
+});
+$$('[data-tint]').forEach(b => {
+  b.onclick = () => { state.tintPolicy = b.dataset.tint; renderScreen(); };
+});
+$$('#motion-controls .seg-btn').forEach(b => {
+  b.onclick = () => { state.motion = b.dataset.motion; renderScreen(); };
+});
+$$('#palette-controls .swatch-btn').forEach(b => {
+  b.onclick = () => { state.palette = b.dataset.palette; renderScreen(); };
+});
+$('#mode-toggle').onclick = () => { state.mode = state.mode === 'light' ? 'dark' : 'light'; renderScreen(); };
+$('#trigger-egg').onclick = () => {
+  const dice = $('#dice-btn');
+  if (dice) spawnBurst(dice, 12, 'confetti');
+  openEggModal();
+};
+$('#nav-back').onclick = () => {
+  state.route = state.route === 'about' ? 'my' : 'home-open';
+  resetScrollParallax();
+  renderScreen();
+};
+
+renderScreen();
+</script>
+</body>
+</html>

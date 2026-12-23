@@ -1,7 +1,8 @@
 {
   "usingComponents": {
     "privacy-popup": "../../components/privacy-popup/privacy-popup",
-    "app-navigation": "../../components/app-navigation/app-navigation"
+    "app-navigation": "../../components/app-navigation/app-navigation",
+    "holiday-overlay": "../../components/holiday-overlay/holiday-overlay"
   },
   "navigationBarTitleText": "关于",
   "navigationStyle": "custom",

@@ -9,6 +9,7 @@
   "usingComponents": {
     "app-navigation": "../../components/app-navigation/app-navigation",
     "privacy-popup": "../../components/privacy-popup/privacy-popup",
-    "color-picker": "../../components/color-picker/color-picker"
+    "color-picker": "../../components/color-picker/color-picker",
+    "holiday-overlay": "../../components/holiday-overlay/holiday-overlay"
   }
 }
